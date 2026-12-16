@@ -16,7 +16,7 @@ from finops.data.relational import (
     build_transaction_model,
     build_balance_snapshot_model,
 )
-from finops.finance.kpis import calculate_kpis, aggregate_kpis
+from finops.finance.kpis import calculate_kpis
 from finops.automation.controls import detect_exceptions
 
 st.set_page_config(
@@ -26,109 +26,77 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Liquid-glass inspired visual system: translucent surfaces, soft borders,
-# restrained gradients and high-contrast typography.
+# SAP Fiori-inspired Horizon visual system: light shell, clear hierarchy and restrained SAP blue.
 st.markdown(
     """
     <style>
-    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
     :root {
-      --fg: #eef4ff;
-      --muted: #a9b8ce;
-      --glass: rgba(255,255,255,.075);
-      --glass-strong: rgba(255,255,255,.115);
-      --stroke: rgba(255,255,255,.16);
-      --accent: #9dc8ff;
+      --sap-blue: #0a6ed1; --sap-blue-dark: #085caf;
+      --sap-text: #223548; --sap-muted: #5b738b;
+      --sap-border: #d9e0e6; --sap-surface: #ffffff; --sap-background: #f5f6f7;
     }
-    html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
-    .stApp {
-      background:
-        radial-gradient(ellipse at 8% 2%, rgba(68,122,190,.25), transparent 34%),
-        radial-gradient(ellipse at 92% 8%, rgba(119,94,190,.20), transparent 32%),
-        linear-gradient(145deg, #081321 0%, #101d31 48%, #0b1423 100%);
-      color: var(--fg);
-    }
-    [data-testid="stHeader"] { background: rgba(8,19,33,.52); backdrop-filter: blur(18px); }
+    html, body, [class*="css"] { font-family: "72", "Arial", sans-serif; color: var(--sap-text); }
+    .stApp { background: var(--sap-background); color: var(--sap-text); }
+    [data-testid="stHeader"] { background: #fff; border-bottom: 1px solid var(--sap-border); }
     [data-testid="stToolbar"] { right: 1rem; }
-    [data-testid="stSidebar"] {
-      background: linear-gradient(180deg, rgba(20,36,57,.88), rgba(11,23,39,.88));
-      border-right: 1px solid var(--stroke);
-      backdrop-filter: blur(24px);
-    }
-    [data-testid="stSidebar"] > div:first-child { background: transparent; }
-    .block-container { padding-top: 2rem; padding-bottom: 3rem; max-width: 1600px; }
-    h1, h2, h3 { font-family: 'Manrope', sans-serif !important; letter-spacing: -.035em; color: #f4f8ff; }
-    h1 { font-weight: 800 !important; }
-    h2, h3 { font-weight: 700 !important; }
-    p, label, [data-testid="stMarkdownContainer"] { color: #dce7f7; }
-    [data-testid="stCaptionContainer"], .stCaption { color: var(--muted) !important; }
+    [data-testid="stSidebar"] { background: #fff; border-right: 1px solid var(--sap-border); }
+    [data-testid="stSidebar"] > div:first-child { background: #fff; }
+    .block-container { padding-top: 1.5rem; padding-bottom: 2.5rem; max-width: 1680px; }
+    h1, h2, h3 { color: #1d2d3e !important; letter-spacing: -.015em; font-weight: 600 !important; }
+    p, label, [data-testid="stMarkdownContainer"] { color: var(--sap-text); }
+    [data-testid="stCaptionContainer"], .stCaption { color: var(--sap-muted) !important; }
     [data-testid="stMetric"] {
-      background: linear-gradient(145deg, rgba(255,255,255,.12), rgba(255,255,255,.045));
-      border: 1px solid var(--stroke);
-      border-radius: 20px;
-      padding: 18px 20px;
-      backdrop-filter: blur(22px);
-      box-shadow: 0 12px 34px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.12);
-      min-height: 112px;
+      background: #fff; border: 1px solid var(--sap-border); border-radius: 8px;
+      padding: 16px 18px; min-height: 108px; box-shadow: 0 1px 3px rgba(34,53,72,.08);
     }
-    [data-testid="stMetricLabel"] { color: #b7c8df !important; font-size: .82rem; }
-    [data-testid="stMetricValue"] { color: #f7fbff !important; font-family: 'Manrope', sans-serif; }
+    [data-testid="stMetricLabel"] { color: var(--sap-muted) !important; font-size: .82rem; }
+    [data-testid="stMetricValue"] { color: #1d2d3e !important; font-weight: 600; }
     [data-testid="stTabs"] [role="tablist"] {
-      gap: 7px; background: rgba(255,255,255,.045); padding: 7px;
-      border: 1px solid var(--stroke); border-radius: 18px;
-      backdrop-filter: blur(18px);
+      gap: 2px; background: #fff; padding: 0 8px;
+      border: 1px solid var(--sap-border); border-radius: 8px 8px 0 0;
     }
     [data-testid="stTabs"] button[role="tab"] {
-      border-radius: 12px; color: #b9c9de; padding: 9px 15px;
+      color: #475e75; padding: 12px 16px; border-radius: 0; border-bottom: 3px solid transparent;
     }
     [data-testid="stTabs"] button[aria-selected="true"] {
-      background: linear-gradient(135deg, rgba(154,199,255,.24), rgba(174,157,255,.18));
-      color: #fff; border: 1px solid rgba(190,218,255,.25);
+      color: var(--sap-blue); background: #fff; border-bottom: 3px solid var(--sap-blue); font-weight: 600;
     }
     [data-testid="stSelectbox"] > div > div, [data-testid="stMultiSelect"] > div > div,
     [data-testid="stDateInput"] > div > div, [data-testid="stTextInput"] > div > div {
-      background: rgba(255,255,255,.075); border: 1px solid rgba(255,255,255,.17);
-      border-radius: 13px; color: #f4f8ff;
+      background: #fff; border: 1px solid #89919a; border-radius: 6px; color: var(--sap-text);
     }
-    [data-testid="stSlider"] [data-baseweb="slider"] { padding-top: 8px; }
     [data-testid="stDataFrame"], [data-testid="stTable"] {
-      border: 1px solid var(--stroke); border-radius: 16px; overflow: hidden;
-      background: rgba(255,255,255,.045);
+      border: 1px solid var(--sap-border); border-radius: 8px; overflow: hidden; background: #fff;
     }
     [data-testid="stPlotlyChart"] {
-      background: linear-gradient(145deg, rgba(255,255,255,.075), rgba(255,255,255,.025));
-      border: 1px solid var(--stroke); border-radius: 20px;
-      padding: 10px 10px 2px; backdrop-filter: blur(16px);
+      background: #fff; border: 1px solid var(--sap-border); border-radius: 8px;
+      padding: 8px 8px 0; box-shadow: 0 1px 3px rgba(34,53,72,.06);
     }
     .hero {
-      padding: 27px 30px; border-radius: 26px; margin: 0 0 22px;
-      background: linear-gradient(115deg, rgba(105,157,219,.20), rgba(153,139,220,.13) 58%, rgba(255,255,255,.055));
-      border: 1px solid rgba(213,231,255,.20); backdrop-filter: blur(26px);
-      box-shadow: 0 18px 48px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.16);
+      padding: 22px 26px; border-radius: 8px; margin: 0 0 18px;
+      background: #fff; border: 1px solid var(--sap-border); border-left: 5px solid var(--sap-blue);
+      box-shadow: 0 1px 3px rgba(34,53,72,.07);
     }
-    .hero-kicker { color: #b9d8ff; text-transform: uppercase; letter-spacing: .16em; font-size: .72rem; font-weight: 700; }
-    .hero-title { font-family: 'Manrope', sans-serif; font-size: clamp(2rem,4vw,3rem); font-weight: 800; letter-spacing: -.055em; color: #fff; margin: 5px 0 4px; }
-    .hero-sub { color: #c4d2e6; font-size: 1rem; }
-    .section-note { color: #aebed3; font-size: .88rem; margin-top: -.3rem; }
+    .hero-kicker { color: var(--sap-blue); text-transform: uppercase; letter-spacing: .09em; font-size: .72rem; font-weight: 700; }
+    .hero-title { font-size: 2.25rem; font-weight: 600; color: #1d2d3e; margin: 4px 0; }
+    .hero-sub { color: var(--sap-muted); font-size: 1rem; }
+    .section-note { color: var(--sap-muted); font-size: .88rem; margin-top: -.25rem; }
     .model-card {
-      background: linear-gradient(145deg, rgba(255,255,255,.105), rgba(255,255,255,.035));
-      border: 1px solid var(--stroke); border-radius: 18px; padding: 17px 18px;
-      min-height: 132px; box-shadow: inset 0 1px 0 rgba(255,255,255,.10);
-      backdrop-filter: blur(18px);
+      background: #fff; border: 1px solid var(--sap-border); border-radius: 8px;
+      padding: 16px 18px; min-height: 132px; box-shadow: 0 1px 3px rgba(34,53,72,.06);
     }
-    .model-name { color: #f4f8ff; font-weight: 700; font-size: 1rem; }
-    .model-meta { color: #aebed3; font-size: .78rem; margin-top: 5px; }
-    .model-key { color: #9dc8ff; font-size: .78rem; margin-top: 10px; }
+    .model-name { color: #1d2d3e; font-weight: 600; font-size: 1rem; }
+    .model-meta { color: var(--sap-muted); font-size: .78rem; margin-top: 5px; }
+    .model-key { color: var(--sap-blue); font-size: .78rem; margin-top: 10px; }
     .stButton button, .stDownloadButton button {
-      border-radius: 13px; border: 1px solid rgba(192,219,255,.25);
-      background: linear-gradient(135deg, rgba(125,174,232,.24), rgba(160,144,220,.18));
-      color: #f7fbff; transition: all .2s ease;
+      border-radius: 6px; border: 1px solid var(--sap-blue); background: var(--sap-blue);
+      color: #fff; font-weight: 600;
     }
     .stButton button:hover, .stDownloadButton button:hover {
-      border-color: rgba(205,229,255,.55); background: rgba(157,200,255,.25);
+      border-color: var(--sap-blue-dark); background: var(--sap-blue-dark); color: #fff;
     }
-    [data-testid="stAlert"] { border-radius: 15px; backdrop-filter: blur(14px); }
-    hr { border-color: rgba(255,255,255,.12); }
+    [data-testid="stAlert"] { border-radius: 6px; }
+    hr { border-color: var(--sap-border); }
     </style>
     """,
     unsafe_allow_html=True,
@@ -149,16 +117,26 @@ st.warning(
     "KPI conventions are for demonstration, not statutory or actuarial reporting."
 )
 
+@st.cache_data(show_spinner="Loading and validating finance data...")
+def load_dashboard_data(data_dir: str):
+    source_tables = load_tables(Path(data_dir))
+    data_issues = validate_relational_data(source_tables)
+    if data_issues:
+        return source_tables, data_issues, None, None, None
+    finance_model = build_finance_model(source_tables)
+    transaction_model = build_transaction_model(source_tables)
+    snapshot_model = build_balance_snapshot_model(source_tables)
+    return source_tables, [], finance_model, transaction_model, snapshot_model
+
+
 try:
-    tables = load_tables(ROOT / "data" / "sample" / "relational")
-    issues = validate_relational_data(tables)
+    tables, issues, base, transaction_base, balance_snapshot_base = load_dashboard_data(
+        str(ROOT / "data" / "sample" / "relational")
+    )
     if issues:
         st.error(f"Relational data quality gate: {len(issues)} issue(s)")
         st.dataframe(pd.DataFrame(issues), use_container_width=True, hide_index=True)
         st.stop()
-    base = build_finance_model(tables)
-    transaction_base = build_transaction_model(tables)
-    balance_snapshot_base = build_balance_snapshot_model(tables)
 except Exception as exc:
     st.error(f"Unable to load relational finance model: {exc}")
     st.stop()
@@ -228,9 +206,7 @@ if start_date > end_date:
     st.stop()
 st.sidebar.caption("Daily actuals use dated postings; budgets remain monthly; reserves use month-end snapshots. Chart grouping follows the selected date granularity.")
 st.sidebar.caption("EUR consolidation uses the synthetic period FX table.")
-threshold = st.sidebar.slider(
-    "Variance control threshold", min_value=5, max_value=50, value=15, step=5, format="%d%%", key="variance_threshold"
-) / 100
+
 
 # Monthly fact records are selected when their reporting interval overlaps the exact date range.
 selected_periods = period_dim.loc[
@@ -304,12 +280,16 @@ def month_name(value):
     return f"{months_es[stamp.month - 1]} {stamp.year}"
 
 
-st.caption(
-    f"{date_level} reporting window: {start_date.strftime('%d.%m.%Y')} – {end_date.strftime('%d.%m.%Y')} · "
-    f"{len(daily_tx):,} postings · {daily_tx.entity_name.nunique()} entities · "
-    f"{daily_tx.business_line_name.nunique()} business lines"
+reporting_summary = (
+    f"{date_level} reporting window: {start_date.strftime('%d.%m.%Y')} – "
+    f"{end_date.strftime('%d.%m.%Y')} · {len(daily_tx):,} postings · "
+    f"{daily_tx['entity_name'].nunique()} entities · "
+    f"{daily_tx['business_line_name'].nunique()} business lines"
 )
-st.caption("The headline KPIs below are calculated from transaction postings inside the selected reporting window. Ratios are calculated from aggregated numerators and denominators, not by averaging row-level percentages. Budgets remain monthly; technical reserves use the latest month-end snapshot available on or before the selected end date.")
+st.caption(reporting_summary)
+st.sidebar.markdown("### Reporting window summary")
+st.sidebar.info(reporting_summary)
+st.caption("Headline KPIs use transaction postings inside the selected window. Ratios are calculated from aggregated numerators and denominators, not by averaging row-level percentages. Budgets remain monthly; technical reserves use the latest month-end snapshot available on or before the selected end date.")
 kpi_cards = [
     ("Insurance revenue", eur(totals["insurance_revenue"]), "Sum of posted insurance revenue within the selected dates."),
     ("Claims ratio", pct(totals["claims_ratio"]), "Claims incurred ÷ insurance revenue. Indicates claims cost intensity."),
@@ -327,8 +307,92 @@ for offset in (0, 4):
             st.metric(card[0], card[1])
             st.caption(card[2])
 
-overview, performance, budget, daily_performance, controls, transactions_tab, data_tab = st.tabs(
-    ["Overview", "Performance", "Budget analysis", "KPI trends", "Controls & closing", "Transaction explorer", "Data model"]
+# KPI trends are part of the main workspace, immediately below the headline cards.
+st.subheader(f"KPI trends · grouped by {date_level.lower()}")
+st.caption(
+    "All charts use the reporting window and portfolio filters shown on the left. "
+    "Amounts are summed within each bucket; ratios are recalculated from bucket-level totals."
+)
+daily_flow = daily_tx.loc[daily_tx["financial_metric"].isin([
+    "insurance_revenue", "claims_incurred", "claims_paid",
+    "acquisition_costs", "operating_expenses", "premiums",
+])].copy()
+if date_level == "Day":
+    daily_flow["bucket_date"] = daily_flow["posting_date"].dt.normalize()
+elif date_level == "Month":
+    daily_flow["bucket_date"] = daily_flow["posting_date"].dt.to_period("M").dt.to_timestamp()
+else:
+    daily_flow["bucket_date"] = daily_flow["posting_date"].dt.to_period("Y").dt.to_timestamp()
+
+metric_order = ["insurance_revenue", "premiums", "claims_incurred", "claims_paid", "acquisition_costs", "operating_expenses"]
+if not daily_flow.empty:
+    daily_series = (
+        daily_flow.pivot_table(
+            index="bucket_date", columns="financial_metric", values="amount_eur",
+            aggfunc="sum", fill_value=0,
+        )
+        .reindex(columns=metric_order, fill_value=0)
+        .reset_index()
+        .sort_values("bucket_date")
+    )
+    daily_series["underwriting_result"] = (
+        daily_series["insurance_revenue"] - daily_series["claims_incurred"]
+        - daily_series["acquisition_costs"] - daily_series["operating_expenses"]
+    )
+    revenue_denominator = daily_series["insurance_revenue"].where(daily_series["insurance_revenue"] != 0)
+    claims_denominator = daily_series["claims_incurred"].where(daily_series["claims_incurred"] != 0)
+    daily_series["claims_ratio"] = daily_series["claims_incurred"] / revenue_denominator
+    daily_series["combined_ratio"] = (
+        daily_series["claims_incurred"] + daily_series["acquisition_costs"]
+        + daily_series["operating_expenses"]
+    ) / revenue_denominator
+    daily_series["acquisition_ratio"] = daily_series["acquisition_costs"] / revenue_denominator
+    daily_series["operating_expense_ratio"] = daily_series["operating_expenses"] / revenue_denominator
+    daily_series["paid_to_incurred_ratio"] = daily_series["claims_paid"] / claims_denominator
+    if date_level == "Day":
+        daily_series["time_bucket"] = daily_series["bucket_date"].dt.strftime("%d.%m.%Y")
+    elif date_level == "Month":
+        daily_series["time_bucket"] = daily_series["bucket_date"].map(month_name)
+    else:
+        daily_series["time_bucket"] = daily_series["bucket_date"].dt.strftime("%Y")
+
+    chart_specs = [
+        ("insurance_revenue", "Insurance revenue", "EUR", "Sum of posted insurance revenue."),
+        ("claims_ratio", "Claims ratio", "percent", "Claims incurred divided by insurance revenue."),
+        ("combined_ratio", "Combined ratio", "percent", "Claims incurred plus acquisition and operating expenses, divided by revenue."),
+        ("underwriting_result", "Underwriting result", "EUR", "Revenue less claims incurred and underwriting expenses."),
+        ("premiums", "Gross premiums", "EUR", "Sum of posted gross premium movements."),
+        ("paid_to_incurred_ratio", "Claims paid / incurred", "percent", "Claims paid divided by claims incurred."),
+        ("acquisition_ratio", "Acquisition ratio", "percent", "Acquisition costs divided by insurance revenue."),
+        ("operating_expense_ratio", "Operating expense ratio", "percent", "Operating expenses divided by insurance revenue."),
+    ]
+    for row_idx in range(0, len(chart_specs), 2):
+        chart_cols = st.columns(2)
+        for col, spec in zip(chart_cols, chart_specs[row_idx:row_idx + 2]):
+            metric, title, unit, explanation = spec
+            with col:
+                st.markdown(f"**{title}**")
+                st.caption(explanation)
+                fig = px.line(daily_series, x="time_bucket", y=metric, markers=True)
+                fig.update_traces(line={"width": 2.5}, marker={"size": 6})
+                fig.update_layout(
+                    title=None, xaxis_title=None, yaxis_title="EUR" if unit == "EUR" else "%",
+                    paper_bgcolor="white", plot_bgcolor="white", font_color="#354a5f",
+                    margin={"l": 10, "r": 10, "t": 16, "b": 10},
+                )
+                if unit == "percent":
+                    fig.update_yaxes(tickformat=".1%")
+                st.plotly_chart(fig, use_container_width=True, key=f"main_kpi_trend_{metric}")
+    with st.expander("View KPI trend data", expanded=False):
+        st.dataframe(
+            daily_series[["time_bucket"] + metric_order + ["underwriting_result"]].copy(),
+            use_container_width=True, hide_index=True,
+        )
+else:
+    st.info("No dated financial postings exist in the selected reporting window.")
+
+overview, performance, budget, controls, transactions_tab, data_tab = st.tabs(
+    ["Overview", "Performance", "Budget analysis", "Controls & closing", "Transaction explorer", "Data model"]
 )
 
 with overview:
@@ -346,7 +410,7 @@ with overview:
         )
         trend["period_label"] = trend["period_end_date"].map(month_name)
         fig = px.line(trend, x="period_label", y="amount_eur", color="metric", markers=True)
-        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
+        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#354a5f")
         st.plotly_chart(fig, use_container_width=True)
     with right:
         st.subheader("Revenue by business line")
@@ -422,6 +486,15 @@ with performance:
     ]
     st.dataframe(k[display_cols].round(4), use_container_width=True, hide_index=True)
 
+    st.subheader("Technical reserve snapshot")
+    st.caption("Technical reserves are point-in-time balances. The dashboard shows the latest month-end snapshot on or before the selected end date; snapshots are never summed across dates.")
+    if latest_snapshots.empty:
+        st.info("No balance snapshot is available on or before the selected end date.")
+    else:
+        snapshot_view = latest_snapshots[["entity_name", "business_line_name", "snapshot_date", "amount_local", "currency", "amount_eur"]].copy()
+        snapshot_view["snapshot_date"] = snapshot_view["snapshot_date"].dt.strftime("%d.%m.%Y")
+        st.dataframe(snapshot_view, use_container_width=True, hide_index=True)
+
 with budget:
     st.subheader("Monthly actual vs budget")
     st.info("Budget comparisons always use complete monthly actual and budget records for each overlapping reporting period. If the selected window is a partial month, the monthly comparison is still a full-month comparison; it is not a daily or prorated variance.")
@@ -462,113 +535,34 @@ with budget:
         use_container_width=True, hide_index=True,
     )
 
-with daily_performance:
-    st.subheader("Financial performance trends")
-    st.caption("Flow measures are aggregated from exact posting dates and grouped by the selected day, month or year filter. Budgets remain at monthly grain; no daily allocation or estimate is created.")
-    daily_flow = daily_tx[daily_tx["financial_metric"].isin([
-        "insurance_revenue", "claims_incurred", "claims_paid",
-        "acquisition_costs", "operating_expenses", "premiums",
-    ])].copy()
-    if date_level == "Day":
-        daily_flow["bucket_date"] = daily_flow["posting_date"].dt.normalize()
-    elif date_level == "Month":
-        daily_flow["bucket_date"] = daily_flow["posting_date"].dt.to_period("M").dt.to_timestamp()
-    else:
-        daily_flow["bucket_date"] = daily_flow["posting_date"].dt.to_period("Y").dt.to_timestamp()
-    metric_order = ["insurance_revenue", "premiums", "claims_incurred", "claims_paid", "acquisition_costs", "operating_expenses"]
-    if not daily_flow.empty:
-        daily_series = daily_flow.pivot_table(
-            index="bucket_date", columns="financial_metric", values="amount_eur",
-            aggfunc="sum", fill_value=0,
-        ).reset_index().sort_values("bucket_date")
-        for metric in metric_order:
-            if metric not in daily_series:
-                daily_series[metric] = 0.0
-        daily_series["underwriting_result"] = (
-            daily_series["insurance_revenue"] - daily_series["claims_incurred"]
-            - daily_series["acquisition_costs"] - daily_series["operating_expenses"]
-        )
-        denominator = daily_series["insurance_revenue"].replace(0, float("nan"))
-        claims_denominator = daily_series["claims_incurred"].replace(0, float("nan"))
-        daily_series["claims_ratio"] = daily_series["claims_incurred"] / denominator
-        daily_series["combined_ratio"] = (
-            daily_series["claims_incurred"] + daily_series["acquisition_costs"]
-            + daily_series["operating_expenses"]
-        ) / denominator
-        daily_series["acquisition_ratio"] = daily_series["acquisition_costs"] / denominator
-        daily_series["operating_expense_ratio"] = daily_series["operating_expenses"] / denominator
-        daily_series["paid_to_incurred_ratio"] = daily_series["claims_paid"] / claims_denominator
-        if date_level == "Day":
-            daily_series["time_bucket"] = daily_series["bucket_date"].dt.strftime("%d.%m.%Y")
-        elif date_level == "Month":
-            daily_series["time_bucket"] = daily_series["bucket_date"].map(month_name)
-        else:
-            daily_series["time_bucket"] = daily_series["bucket_date"].dt.strftime("%Y")
-        st.subheader(f"KPI trends · grouped by {date_level.lower()}")
-        st.caption("Every chart uses the same date window and entity, region and business-line filters as the headline KPIs. Amounts are summed within each bucket; ratios are recalculated from bucket-level totals.")
-        chart_specs = [
-            ("insurance_revenue", "Insurance revenue", "EUR", "Sum of insurance revenue postings."),
-            ("claims_ratio", "Claims ratio", "percent", "Claims incurred divided by insurance revenue."),
-            ("combined_ratio", "Combined ratio", "percent", "Claims incurred plus acquisition and operating expenses, divided by revenue."),
-            ("underwriting_result", "Underwriting result", "EUR", "Revenue less claims incurred and underwriting expenses."),
-            ("premiums", "Gross premiums", "EUR", "Sum of gross premium postings."),
-            ("paid_to_incurred_ratio", "Claims paid / incurred", "percent", "Claims paid divided by claims incurred."),
-            ("acquisition_ratio", "Acquisition ratio", "percent", "Acquisition costs divided by insurance revenue."),
-            ("operating_expense_ratio", "Operating expense ratio", "percent", "Operating expenses divided by insurance revenue."),
-        ]
-        for row_idx in range(0, len(chart_specs), 2):
-            chart_cols = st.columns(2)
-            for col, spec in zip(chart_cols, chart_specs[row_idx:row_idx+2]):
-                metric, title, unit, explanation = spec
-                with col:
-                    st.markdown(f"**{title}**")
-                    st.caption(explanation)
-                    fig = px.line(daily_series, x="time_bucket", y=metric, markers=True)
-                    fig.update_traces(line={"width": 2.5}, marker={"size": 7})
-                    fig.update_layout(
-                        title=None, xaxis_title=None,
-                        yaxis_title="EUR" if unit == "EUR" else "%",
-                        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                        font_color="#dce7f7", margin={"l": 10, "r": 10, "t": 20, "b": 10},
-                    )
-                    if unit == "percent":
-                        fig.update_yaxes(tickformat=".1%")
-                    st.plotly_chart(fig, use_container_width=True, key=f"kpi_trend_{metric}")
-        st.subheader("Underlying flow totals")
-        st.caption("The table shows posted EUR amounts by the selected time bucket. It is a movement view, not a balance sheet.")
-        display_series = daily_series[["time_bucket"] + metric_order + ["underwriting_result"]].copy()
-        st.dataframe(display_series, use_container_width=True, hide_index=True)
-    else:
-        st.info("No dated financial postings exist in the selected reporting window.")
-    st.info("Budget comparison is intentionally unavailable at daily or partial-period granularity. The approved dataset contains monthly budget values only; compare complete reporting months in the Monthly actual vs budget tab.")
-    st.subheader("Balance sheet snapshot")
-    st.caption("Technical reserves are a point-in-time balance. The dashboard shows the latest month-end snapshot available on or before the selected end date; snapshots are never summed across dates.")
-    if latest_snapshots.empty:
-        st.info("No balance snapshot is available on or before the selected end date.")
-    else:
-        snapshot_view = latest_snapshots[["entity_name", "business_line_name", "snapshot_date", "amount_local", "currency", "amount_eur"]].copy()
-        snapshot_view["snapshot_date"] = snapshot_view["snapshot_date"].dt.strftime("%d.%m.%Y")
-        st.dataframe(snapshot_view, use_container_width=True, hide_index=True)
-    if not daily_flow.empty:
-        st.subheader("Flow detail by selected time bucket")
-        st.dataframe(daily_series, use_container_width=True, hide_index=True)
-    st.caption("Synthetic posting dates are designed for portfolio demonstration and are not sourced from a production ledger.")
 
 with controls:
     st.subheader("Automated finance controls")
-    st.caption("The threshold is applied to the absolute percentage variance against monthly budget: |actual − budget| ÷ |budget|. Changing the slider recalculates the exception set.")
-    exceptions = detect_exceptions(filtered, threshold=threshold)
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Detected exceptions", len(exceptions))
-    c2.metric("High severity", int((exceptions["severity"] == "high").sum()) if not exceptions.empty else 0)
-    c3.metric("Threshold", f"{threshold:.0%}")
+    st.caption(
+        "Read-only controls flag negative financial values for review. "
+        "Actual-versus-budget variances remain available in the Budget analysis tab; "
+        "there is no configurable variance threshold."
+    )
+    exceptions = detect_exceptions(filtered)
+    c1, c2 = st.columns(2)
+    c1.metric("Negative-value exceptions", len(exceptions))
+    c2.metric("Affected records", int(exceptions["source_row"].nunique()) if not exceptions.empty else 0)
     if exceptions.empty:
-        st.success(f"No budget variances exceed the current {threshold:.0%} threshold, and no negative-value controls were triggered.")
+        st.success("No negative financial values were detected in the selected monthly records.")
     else:
-        severity_filter = st.multiselect("Severity", ["high", "medium"], default=["high", "medium"])
-        st.dataframe(exceptions[exceptions["severity"].isin(severity_filter)].style.format({"amount_eur": "€{:,.0f}", "variance_pct": "{:.1%}", "threshold_pct": "{:.1%}", "actual_eur": "€{:,.0f}", "budget_eur": "€{:,.0f}"}), use_container_width=True, hide_index=True)
-        st.download_button("Download exceptions CSV", exceptions.to_csv(index=False), "finops_ai_exceptions.csv", "text/csv")
-    st.caption("Controls run on complete monthly fact records for reporting periods overlapping the selected window. A partial-month selection therefore evaluates the complete month. Negative values are flagged independently of the variance threshold. Controls are read-only.")
+        st.dataframe(
+            exceptions.style.format({"actual_eur": "€{:,.0f}", "amount_eur": "€{:,.0f}"}),
+            use_container_width=True, hide_index=True,
+        )
+        st.download_button(
+            "Download exceptions CSV", exceptions.to_csv(index=False),
+            "finops_ai_exceptions.csv", "text/csv",
+        )
+    st.caption(
+        "Controls run on monthly fact records for reporting periods overlapping the selected window. "
+        "A partial-month selection therefore evaluates the complete monthly record. "
+        "Controls are read-only and require human review."
+    )
 
 with transactions_tab:
     st.subheader("Transaction-level finance ledger")
@@ -631,15 +625,15 @@ with transactions_tab:
         if tx_filtered.empty:
             st.info("No transactions match the selected detail filters.")
         else:
-            if granularity == "Day":
+            if date_level == "Day":
                 tx_filtered["time_bucket"] = tx_filtered["posting_date"].dt.strftime("%d.%m.%Y")
-            elif granularity == "Month":
+            elif date_level == "Month":
                 months_es = {1: "enero", 2: "febrero", 3: "marzo", 4: "abril", 5: "mayo", 6: "junio", 7: "julio", 8: "agosto", 9: "septiembre", 10: "octubre", 11: "noviembre", 12: "diciembre"}
                 tx_filtered["time_bucket"] = tx_filtered["posting_date"].dt.month.map(months_es) + " " + tx_filtered["posting_date"].dt.year.astype(str)
             else:
                 tx_filtered["time_bucket"] = tx_filtered["posting_date"].dt.strftime("%Y")
             daily = tx_filtered.groupby("time_bucket", as_index=False)["amount_eur"].sum()
-            fig = px.bar(daily, x="time_bucket", y="amount_eur", title=f"Gross postings by {granularity.lower()}")
+            fig = px.bar(daily, x="time_bucket", y="amount_eur", title=f"Gross postings by {date_level.lower()}")
             fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
             st.plotly_chart(fig, use_container_width=True)
             metric_summary = tx_filtered.groupby("financial_metric", as_index=False).agg(
@@ -715,7 +709,7 @@ with data_tab:
     )])
     relation_fig.update_layout(
         height=390, margin=dict(l=12, r=12, t=16, b=12),
-        paper_bgcolor="rgba(0,0,0,0)", font=dict(color="#e5efff", size=12),
+        paper_bgcolor="rgba(0,0,0,0)", font=dict(color="#354a5f", size=12),
     )
     st.plotly_chart(relation_fig, use_container_width=True)
     relation_rows = [
