@@ -463,8 +463,8 @@ with budget:
     )
 
 with daily_performance:
-    st.subheader("Daily financial performance")
-    st.caption("Flow measures are aggregated from exact posting dates. Budgets remain at monthly grain; no daily allocation or estimate is created.")
+    st.subheader("Financial performance trends")
+    st.caption("Flow measures are aggregated from exact posting dates and grouped by the selected day, month or year filter. Budgets remain at monthly grain; no daily allocation or estimate is created.")
     daily_flow = daily_tx[daily_tx["financial_metric"].isin([
         "insurance_revenue", "claims_incurred", "claims_paid",
         "acquisition_costs", "operating_expenses", "premiums",
@@ -540,7 +540,7 @@ with daily_performance:
         st.dataframe(display_series, use_container_width=True, hide_index=True)
     else:
         st.info("No dated financial postings exist in the selected reporting window.")
-    st.info("Budget comparison is intentionally unavailable at daily granularity. The approved dataset contains monthly budget values only; compare budget in the Monthly actual vs budget tab at reporting-period level.")
+    st.info("Budget comparison is intentionally unavailable at daily or partial-period granularity. The approved dataset contains monthly budget values only; compare complete reporting months in the Monthly actual vs budget tab.")
     st.subheader("Balance sheet snapshot")
     st.caption("Technical reserves are a point-in-time balance. The dashboard shows the latest month-end snapshot available on or before the selected end date; snapshots are never summed across dates.")
     if latest_snapshots.empty:
@@ -550,7 +550,7 @@ with daily_performance:
         snapshot_view["snapshot_date"] = snapshot_view["snapshot_date"].dt.strftime("%d.%m.%Y")
         st.dataframe(snapshot_view, use_container_width=True, hide_index=True)
     if not daily_flow.empty:
-        st.subheader("Daily flow detail")
+        st.subheader("Flow detail by selected time bucket")
         st.dataframe(daily_series, use_container_width=True, hide_index=True)
     st.caption("Synthetic posting dates are designed for portfolio demonstration and are not sourced from a production ledger.")
 
