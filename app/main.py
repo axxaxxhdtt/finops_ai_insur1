@@ -508,17 +508,18 @@ with data_tab:
         "transactions": ("Transactions", "Posting-level fact", "transaction_id · PK", "Dated source movements linked to actuals"),
     }
     preferred_order = ["entities", "business_lines", "periods", "fx_rates", "actuals", "budgets", "transactions"]
-    cards = st.columns(4)
-    for index, name in enumerate(preferred_order):
-        frame = tables[name]
-        title, layer, key, description = table_descriptions[name]
-        with cards[index % 4]:
-            st.markdown(
-                f'<div class="model-card"><div class="model-name">{title}</div>'
-                f'<div class="model-meta">{layer} · {len(frame):,} records</div>'
-                f'<div class="model-key">{key}</div><div class="model-meta">{description}</div></div>',
-                unsafe_allow_html=True,
-            )
+    for row_start in range(0, len(preferred_order), 4):
+        cards = st.columns(4)
+        for column_index, name in enumerate(preferred_order[row_start:row_start + 4]):
+            frame = tables[name]
+            title, layer, key, description = table_descriptions[name]
+            with cards[column_index]:
+                st.markdown(
+                    f'<div class="model-card"><div class="model-name">{title}</div>'
+                    f'<div class="model-meta">{layer} · {len(frame):,} records</div>'
+                    f'<div class="model-key">{key}</div><div class="model-meta">{description}</div></div>',
+                    unsafe_allow_html=True,
+                )
     st.markdown("### Relationship map")
     node_labels = ["Entities", "Business lines", "Reporting periods", "FX rates", "Actuals", "Budgets", "Transactions"]
     node_colors = [
