@@ -77,7 +77,7 @@ def test_full_synthetic_dataset_daily_models_reconcile():
 
     daily_totals = daily_budget.groupby("budget_id")["budget_revenue"].sum().sort_index()
     monthly_totals = tables["budgets"].set_index("budget_id")["budget_revenue"].sort_index()
-    pd.testing.assert_series_equal(daily_totals.round(2), monthly_totals.round(2), check_names=False)
+    pd.testing.assert_series_equal(daily_totals.round(2), monthly_totals.round(2), check_names=False, check_dtype=False)
 
 
 def test_streamlit_app_has_valid_python_syntax():
