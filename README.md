@@ -6,12 +6,12 @@ FinOps AI is an AI-enabled finance operations prototype for insurance and reinsu
 > **Project status:** Interactive MVP in active development. Synthetic data only. This is a learning and portfolio project, not a regulated accounting, actuarial or IFRS 17 calculation engine.
 
 ## Current capabilities
-- Six linked CSV tables with primary keys, foreign keys and defined fact grain.
-- Referential-integrity checks, duplicate-key checks, numeric validation and FX-rate checks.
+- Eight linked CSV tables with primary keys, foreign keys and defined fact grain.
+- Referential-integrity checks, composite-grain consistency, transaction-to-actual reconciliation, snapshot validation and FX coverage checks.
 - Three synthetic legal entities, four business lines and six monthly reporting periods.
-- Multi-currency actuals and budgets consolidated to EUR using illustrative monthly FX rates.
+- Multi-currency actuals, budgets, transactions and balance snapshots consolidated to EUR using illustrative period-specific FX rates.
 - Interactive filters for entity, region, business line and reporting period.
-- Overview, performance, budget analysis, controls and data-model dashboard tabs.
+- Overview, performance, monthly budget analysis, daily actual flows, transaction explorer, controls and data-model dashboard tabs.
 - Claims, expense and combined ratios, underwriting result/margin, claims paid-to-incurred, reserve-to-incurred, premium-to-revenue and budget variances.
 - Configurable variance-control threshold and CSV downloads.
 
