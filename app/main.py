@@ -32,8 +32,21 @@ st.sidebar.header("Analysis filters")
 entities = st.sidebar.multiselect("Legal entity", sorted(base["entity_name"].unique()), default=sorted(base["entity_name"].unique()))
 regions = st.sidebar.multiselect("Region", sorted(base["region"].unique()), default=sorted(base["region"].unique()))
 lines = st.sidebar.multiselect("Business line", sorted(base["business_line_name"].unique()), default=sorted(base["business_line_name"].unique()))
-periods = sorted(base["reporting_period"].unique())
-selected_periods = st.sidebar.multiselect("Reporting period", periods, default=periods)
+period_dim = tables["periods"].copy()
+period_dim["period_start_date"] = pd.to_datetime(period_dim["period_start_date"], format="%d.%m.%Y")
+period_dim["period_end_date"] = pd.to_datetime(period_dim["period_end_date"], format="%d.%m.%Y")
+period_dim = period_dim.sort_values("period_start_date")
+period_dim["date_range_label"] = period_dim["period_start_date"].dt.strftime("%d.%m.%Y") + " – " + period_dim["period_end_date"].dt.strftime("%d.%m.%Y")
+period_labels = period_dim["date_range_label"].tolist()
+start_label = st.sidebar.selectbox("From date", period_labels, index=0)
+end_label = st.sidebar.selectbox("To date", period_labels, index=len(period_labels)-1)
+start_date = period_dim.loc[period_dim["date_range_label"] == start_label, "period_start_date"].iloc[0]
+end_date = period_dim.loc[period_dim["date_range_label"] == end_label, "period_end_date"].iloc[0]
+if start_date > end_date:
+    st.sidebar.error("The start date must be on or before the end date.")
+    st.stop()
+selected_periods = period_dim.loc[(period_dim["period_start_date"] >= start_date) & (period_dim["period_end_date"] <= end_date), "period_id"].tolist()
+st.sidebar.caption("Date format: DD.MM.YYYY. Periods are monthly; choose an inclusive reporting-date range.")
 st.sidebar.caption("All consolidated monetary values are translated to EUR using the synthetic period FX table.")
 threshold = st.sidebar.slider("Variance control threshold", min_value=5, max_value=50, value=15, step=5, format="%d%%") / 100
 
@@ -41,7 +54,7 @@ filtered = base[
     base["entity_name"].isin(entities)
     & base["region"].isin(regions)
     & base["business_line_name"].isin(lines)
-    & base["reporting_period"].isin(selected_periods)
+    & base["period_id"].isin(selected_periods)
 ].copy()
 if filtered.empty:
     st.info("No records match the selected filters. Adjust the sidebar selections.")
@@ -71,8 +84,8 @@ overview, performance, budget, controls, data_tab = st.tabs(["Overview", "Perfor
 with overview:
     left, right = st.columns(2)
     with left:
-        st.subheader("Revenue and underwriting result by period")
-        trend = k.groupby("reporting_period", as_index=False)[["insurance_revenue_eur", "underwriting_result"]].sum()
+        st.subheader("Revenue and underwriting result by reporting month")
+        trend = k.groupby(["period_end_date", "reporting_period"], as_index=False)[["insurance_revenue_eur", "underwriting_result"]].sum().sort_values("period_end_date")
         trend = trend.melt("reporting_period", var_name="metric", value_name="amount_eur")
         st.plotly_chart(px.line(trend, x="reporting_period", y="amount_eur", color="metric", markers=True), use_container_width=True)
     with right:
@@ -86,14 +99,13 @@ with overview:
         expenses_eur=("total_expenses", "sum"),
         underwriting_result_eur=("underwriting_result", "sum"),
     )
-    entity_view["combined_ratio"] = (entity_view["claims_eur"] + entity_view["expenses_eur"] - entity_view["claims_eur"]) / entity_view["revenue_eur"]
     st.plotly_chart(px.bar(entity_view, x="entity_name", y="revenue_eur", color="underwriting_result_eur", title="Insurance revenue (EUR), coloured by underwriting result"), use_container_width=True)
 
 with performance:
     st.subheader("Insurance performance indicators")
     ratio_cols = ["claims_ratio", "acquisition_ratio", "operating_expense_ratio", "expense_ratio", "combined_ratio", "underwriting_margin", "paid_to_incurred_ratio", "reserve_to_incurred_ratio", "premium_to_revenue_ratio"]
     choice = st.selectbox("Select KPI for trend analysis", ratio_cols, index=4)
-    trend = k.groupby("reporting_period", as_index=False).agg(
+    trend = k.groupby(["period_end_date", "reporting_period"], as_index=False).agg(
         revenue=("insurance_revenue_eur", "sum"),
         claims=("claims_incurred_eur", "sum"),
         paid=("claims_paid_eur", "sum"),
@@ -102,6 +114,7 @@ with performance:
         reserves=("technical_reserves_eur", "sum"),
         premiums=("premiums_eur", "sum"),
     )
+    trend = trend.sort_values("period_end_date")
     trend["claims_ratio"] = trend["claims"] / trend["revenue"]
     trend["acquisition_ratio"] = trend["acquisition"] / trend["revenue"]
     trend["operating_expense_ratio"] = trend["opex"] / trend["revenue"]
@@ -122,7 +135,7 @@ with performance:
     st.subheader("Combined ratio by business line")
     st.plotly_chart(px.bar(line_view, x="business_line_name", y="combined_ratio", text_auto=".1%"), use_container_width=True)
     st.subheader("Detailed KPI records")
-    display_cols = ["entity_name", "reporting_period", "business_line_name", "insurance_revenue_eur", "claims_incurred_eur", "claims_ratio", "expense_ratio", "combined_ratio", "underwriting_result", "underwriting_margin"]
+    display_cols = ["entity_name", "reporting_period_label", "business_line_name", "insurance_revenue_eur", "claims_incurred_eur", "claims_ratio", "expense_ratio", "combined_ratio", "underwriting_result", "underwriting_margin"]
     st.dataframe(k[display_cols].round(4), use_container_width=True, hide_index=True)
 
 with budget:
