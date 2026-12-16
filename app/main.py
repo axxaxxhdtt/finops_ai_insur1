@@ -14,6 +14,8 @@ from finops.data.relational import (
     validate_relational_data,
     build_finance_model,
     build_transaction_model,
+    build_daily_budget_model,
+    build_balance_snapshot_model,
 )
 from finops.finance.kpis import calculate_kpis, aggregate_kpis
 from finops.automation.controls import detect_exceptions
@@ -157,6 +159,8 @@ try:
         st.stop()
     base = build_finance_model(tables)
     transaction_base = build_transaction_model(tables)
+    daily_budget_base = build_daily_budget_model(tables)
+    balance_snapshot_base = build_balance_snapshot_model(tables)
 except Exception as exc:
     st.error(f"Unable to load relational finance model: {exc}")
     st.stop()
@@ -206,7 +210,7 @@ granularity = st.sidebar.selectbox(
     index=1,
     help="Controls the time grouping of transaction trends. Financial actuals are available at monthly grain.",
 )
-st.sidebar.caption("Actuals and budgets are monthly. The selected exact dates include any reporting month that overlaps the range.")
+st.sidebar.caption("Daily actuals use dated postings. Budget phasing is an illustrative estimate; reserves use month-end snapshots.")
 st.sidebar.caption("EUR consolidation uses the synthetic period FX table.")
 threshold = st.sidebar.slider(
     "Variance control threshold", min_value=5, max_value=50, value=15, step=5, format="%d%%"
@@ -229,7 +233,57 @@ if filtered.empty:
     st.stop()
 
 k = calculate_kpis(filtered)
-totals = aggregate_kpis(filtered)
+
+# Daily flow results are derived from posting-level data for the exact date window.
+daily_tx = transaction_base[
+    transaction_base["entity_name"].isin(entities)
+    & transaction_base["region"].isin(regions)
+    & transaction_base["business_line_name"].isin(lines)
+    & transaction_base["posting_date"].dt.date.between(start_date, end_date)
+].copy()
+daily_budget = daily_budget_base[
+    daily_budget_base["entity_name"].isin(entities)
+    & daily_budget_base["region"].isin(regions)
+    & daily_budget_base["business_line_name"].isin(lines)
+    & daily_budget_base["phasing_date"].dt.date.between(start_date, end_date)
+].copy()
+
+def flow(metric):
+    return float(daily_tx.loc[daily_tx["financial_metric"] == metric, "amount_eur"].sum())
+
+revenue = flow("insurance_revenue")
+premiums = flow("premiums")
+claims = flow("claims_incurred")
+paid = flow("claims_paid")
+acquisition = flow("acquisition_costs")
+opex = flow("operating_expenses")
+budget_revenue = float(daily_budget["budget_revenue_eur"].sum())
+budget_claims = float(daily_budget["budget_claims_eur"].sum())
+snapshot_scope = balance_snapshot_base[
+    balance_snapshot_base["entity_name"].isin(entities)
+    & balance_snapshot_base["region"].isin(regions)
+    & balance_snapshot_base["business_line_name"].isin(lines)
+    & (balance_snapshot_base["snapshot_date"].dt.date <= end_date)
+].sort_values("snapshot_date")
+latest_snapshots = snapshot_scope.groupby(["entity_id", "business_line_id"], as_index=False).tail(1)
+reserves = float(latest_snapshots["amount_eur"].sum())
+expenses = acquisition + opex
+underwriting = revenue - claims - expenses
+totals = {
+    "insurance_revenue": revenue, "premiums": premiums, "claims_incurred": claims,
+    "claims_paid": paid, "claims_ratio": claims / revenue if revenue else None,
+    "acquisition_ratio": acquisition / revenue if revenue else None,
+    "operating_expense_ratio": opex / revenue if revenue else None,
+    "expense_ratio": expenses / revenue if revenue else None,
+    "combined_ratio": (claims + expenses) / revenue if revenue else None,
+    "underwriting_result": underwriting, "underwriting_margin": underwriting / revenue if revenue else None,
+    "paid_to_incurred_ratio": paid / claims if claims else None,
+    "reserve_to_incurred_ratio": reserves / claims if claims else None,
+    "revenue_variance": revenue - budget_revenue,
+    "revenue_variance_pct": (revenue - budget_revenue) / budget_revenue if budget_revenue else None,
+    "claims_variance": claims - budget_claims,
+    "claims_variance_pct": (claims - budget_claims) / budget_claims if budget_claims else None,
+}
 
 
 def eur(value):
@@ -247,9 +301,11 @@ def month_name(value):
 
 
 st.caption(
-    f"Showing {len(filtered):,} fact records · {filtered.entity_name.nunique()} entities · "
-    f"{filtered.business_line_name.nunique()} business lines · {filtered.reporting_period.nunique()} monthly periods"
+    f"Daily reporting window: {start_date.strftime('%d.%m.%Y')} – {end_date.strftime('%d.%m.%Y')} · "
+    f"{len(daily_tx):,} postings · {daily_tx.entity_name.nunique()} entities · "
+    f"{daily_tx.business_line_name.nunique()} business lines"
 )
+st.caption("Headline flow KPIs use postings within the exact date range. Budget variance uses equal calendar-day phasing (estimate). Technical reserves use the latest available month-end snapshot on or before the end date.")
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("Insurance revenue", eur(totals["insurance_revenue"]), f"{pct(totals['revenue_variance_pct'])} vs budget")
 m2.metric("Claims ratio", pct(totals["claims_ratio"]))
@@ -261,8 +317,8 @@ m6.metric("Claims paid / incurred", pct(totals["paid_to_incurred_ratio"]))
 m7.metric("Acquisition ratio", pct(totals["acquisition_ratio"]))
 m8.metric("Operating expense ratio", pct(totals["operating_expense_ratio"]))
 
-overview, performance, budget, controls, transactions_tab, data_tab = st.tabs(
-    ["Overview", "Performance", "Budget analysis", "Controls & closing", "Transaction explorer", "Data model"]
+overview, performance, budget, daily_performance, controls, transactions_tab, data_tab = st.tabs(
+    ["Overview", "Performance", "Budget analysis", "Daily performance", "Controls & closing", "Transaction explorer", "Data model"]
 )
 
 with overview:
@@ -388,6 +444,47 @@ with budget:
         use_container_width=True, hide_index=True,
     )
 
+with daily_performance:
+    st.subheader("Daily financial performance")
+    st.caption("Flow measures are aggregated from posting dates. Budget values are equally phased across calendar days and are estimates, not an approved daily budget.")
+    daily_flow = daily_tx[daily_tx["financial_metric"].isin([
+        "insurance_revenue", "claims_incurred", "claims_paid",
+        "acquisition_costs", "operating_expenses", "premiums",
+    ])].copy()
+    daily_flow["day"] = daily_flow["posting_date"].dt.date
+    daily_series = daily_flow.pivot_table(
+        index="day", columns="financial_metric", values="amount_eur", aggfunc="sum", fill_value=0
+    ).reset_index()
+    daily_series["day"] = pd.to_datetime(daily_series["day"])
+    if not daily_series.empty:
+        plot_cols = [c for c in ["insurance_revenue", "claims_incurred", "claims_paid"] if c in daily_series]
+        daily_long = daily_series.melt(id_vars="day", value_vars=plot_cols, var_name="measure", value_name="amount_eur")
+        fig = px.line(daily_long, x="day", y="amount_eur", color="measure", markers=True, title="Daily posted financial flows")
+        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
+        st.plotly_chart(fig, use_container_width=True)
+    daily_budget_total = daily_budget.groupby("phasing_date", as_index=False)["budget_revenue_eur"].sum()
+    daily_actual_total = daily_tx[daily_tx["financial_metric"] == "insurance_revenue"].groupby("posting_date", as_index=False)["amount_eur"].sum()
+    daily_compare = daily_budget_total.merge(daily_actual_total, left_on="phasing_date", right_on="posting_date", how="outer").fillna(0)
+    if not daily_compare.empty:
+        daily_compare["date"] = daily_compare["phasing_date"].fillna(daily_compare["posting_date"])
+        daily_compare = daily_compare.rename(columns={"budget_revenue_eur": "phased_budget_eur", "amount_eur": "actual_revenue_eur"})
+        st.subheader("Revenue: daily actuals vs phased budget")
+        fig = px.bar(daily_compare, x="date", y=["actual_revenue_eur", "phased_budget_eur"], barmode="group")
+        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
+        st.plotly_chart(fig, use_container_width=True)
+    st.subheader("Balance sheet snapshot")
+    st.caption("Technical reserves are a point-in-time balance. The dashboard shows the latest month-end snapshot available on or before the selected end date; snapshots are never summed across dates.")
+    if latest_snapshots.empty:
+        st.info("No balance snapshot is available on or before the selected end date.")
+    else:
+        snapshot_view = latest_snapshots[["entity_name", "business_line_name", "snapshot_date", "amount_local", "currency", "amount_eur"]].copy()
+        snapshot_view["snapshot_date"] = snapshot_view["snapshot_date"].dt.strftime("%d.%m.%Y")
+        st.dataframe(snapshot_view, use_container_width=True, hide_index=True)
+    if not daily_flow.empty:
+        st.subheader("Daily flow detail")
+        st.dataframe(daily_series, use_container_width=True, hide_index=True)
+    st.caption("Synthetic posting dates and daily budget phasing are designed for portfolio demonstration. They are not sourced from a production ledger or approved budget calendar.")
+
 with controls:
     st.subheader("Automated finance controls")
     exceptions = detect_exceptions(filtered, threshold=threshold)
@@ -506,8 +603,10 @@ with data_tab:
         "actuals": ("Actuals", "Financial fact", "actual_id · PK", "Monthly actual financial measures"),
         "budgets": ("Budgets", "Financial fact", "budget_id · PK", "Monthly plan and budget measures"),
         "transactions": ("Transactions", "Posting-level fact", "transaction_id · PK", "Dated source movements linked to actuals"),
+        "daily_budget_phasing": ("Daily budget phasing", "Planning fact", "budget_day_id · PK", "Estimated daily allocation of monthly budget"),
+        "balance_snapshots": ("Balance snapshots", "Point-in-time fact", "snapshot_id · PK", "Month-end technical reserve balances"),
     }
-    preferred_order = ["entities", "business_lines", "periods", "fx_rates", "actuals", "budgets", "transactions"]
+    preferred_order = ["entities", "business_lines", "periods", "fx_rates", "actuals", "budgets", "transactions", "daily_budget_phasing", "balance_snapshots"]
     for row_start in range(0, len(preferred_order), 4):
         cards = st.columns(4)
         for column_index, name in enumerate(preferred_order[row_start:row_start + 4]):
@@ -521,7 +620,7 @@ with data_tab:
                     unsafe_allow_html=True,
                 )
     st.markdown("### Relationship map")
-    node_labels = ["Entities", "Business lines", "Reporting periods", "FX rates", "Actuals", "Budgets", "Transactions"]
+    node_labels = ["Entities", "Business lines", "Reporting periods", "FX rates", "Actuals", "Budgets", "Transactions", "Daily budget phasing", "Balance snapshots"]
     node_colors = [
         "rgba(110,174,245,.95)", "rgba(110,174,245,.95)", "rgba(110,174,245,.95)",
         "rgba(176,157,239,.95)", "rgba(88,199,171,.95)", "rgba(88,199,171,.95)",
@@ -554,7 +653,8 @@ with data_tab:
         ("entities", "entity_id", "actuals / budgets / transactions", "1 : N"),
         ("business_lines", "business_line_id", "actuals / budgets / transactions", "1 : N"),
         ("periods", "period_id", "actuals / budgets / fx_rates / transactions", "1 : N"),
-        ("actuals", "actual_id", "transactions", "1 : N"),
+        ("actuals", "actual_id", "transactions / balance_snapshots", "1 : N"),
+        ("budgets", "budget_id", "daily_budget_phasing", "1 : N"),
         ("periods + currency", "composite key", "fx_rates", "Unique"),
         ("entity + period + business line", "composite grain", "actuals / budgets", "Unique"),
     ]
