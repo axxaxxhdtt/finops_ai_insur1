@@ -223,7 +223,7 @@ with transactions_tab:
             tx_filtered = tx_filtered[tx_filtered["source_system"] == selected_source]
         t1, t2, t3 = st.columns(3)
         t1.metric("Transactions", f"{len(tx_filtered):,}")
-        t2.metric("Gross transaction value", eur(tx_filtered["amount_eur"].sum()))
+        t2.metric("Selected line amount (non-additive)", eur(tx_filtered["amount_eur"].sum()))
         t3.metric("Net debit / credit", eur(tx_filtered["signed_amount_eur"].sum()))
         if tx_filtered.empty:
             st.info("No transactions match the selected detail filters.")
