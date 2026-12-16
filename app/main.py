@@ -8,14 +8,14 @@ sys.path.insert(0, str(ROOT / "src"))
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-
 from finops.data.relational import (
-    load_tables, validate_relational_data, build_finance_model,
+    load_tables,
+    validate_relational_data,
+    build_finance_model,
     build_transaction_model,
 )
 from finops.finance.kpis import calculate_kpis, aggregate_kpis
 from finops.automation.controls import detect_exceptions
-
 
 st.set_page_config(
     page_title="FinOps AI | Insurance Finance Intelligence",
@@ -24,118 +24,124 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Liquid-glass inspired visual system: translucent surfaces, soft gradients,
-# fine borders and restrained shadows. The app remains usable without CSS.
+# Liquid-glass inspired visual system: translucent surfaces, soft borders,
+# restrained gradients and high-contrast typography.
 st.markdown(
     """
     <style>
-    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
     :root {
-      --ink: #17243b;
-      --muted: #64748b;
-      --line: rgba(255,255,255,.72);
-      --glass: rgba(255,255,255,.66);
-      --glass-strong: rgba(255,255,255,.82);
-      --blue: #4776d0;
+      --fg: #eef4ff;
+      --muted: #a9b8ce;
+      --glass: rgba(255,255,255,.075);
+      --glass-strong: rgba(255,255,255,.115);
+      --stroke: rgba(255,255,255,.16);
+      --accent: #9dc8ff;
     }
     html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
     .stApp {
       background:
-        radial-gradient(ellipse at 8% 2%, rgba(166,198,255,.42), transparent 34%),
-        radial-gradient(ellipse at 92% 8%, rgba(213,190,255,.34), transparent 30%),
-        radial-gradient(ellipse at 70% 88%, rgba(177,226,229,.30), transparent 34%),
-        linear-gradient(145deg, #edf3fb 0%, #f5f7fc 48%, #edf2f8 100%);
-      color: var(--ink);
+        radial-gradient(ellipse at 8% 2%, rgba(68,122,190,.25), transparent 34%),
+        radial-gradient(ellipse at 92% 8%, rgba(119,94,190,.20), transparent 32%),
+        linear-gradient(145deg, #081321 0%, #101d31 48%, #0b1423 100%);
+      color: var(--fg);
     }
-    [data-testid="stHeader"] { background: rgba(245,248,253,.42); }
+    [data-testid="stHeader"] { background: rgba(8,19,33,.52); backdrop-filter: blur(18px); }
+    [data-testid="stToolbar"] { right: 1rem; }
     [data-testid="stSidebar"] {
-      background: rgba(235,242,252,.60);
-      border-right: 1px solid rgba(255,255,255,.78);
-      backdrop-filter: blur(28px) saturate(170%);
-      -webkit-backdrop-filter: blur(28px) saturate(170%);
+      background: linear-gradient(180deg, rgba(20,36,57,.88), rgba(11,23,39,.88));
+      border-right: 1px solid var(--stroke);
+      backdrop-filter: blur(24px);
     }
     [data-testid="stSidebar"] > div:first-child { background: transparent; }
-    .block-container { padding-top: 2.2rem; padding-bottom: 3rem; max-width: 1540px; }
-    h1, h2, h3 { font-family: 'Manrope', sans-serif; color: #17243b; letter-spacing: -.035em; }
-    h1 { font-weight: 800; font-size: clamp(2rem, 3vw, 2.8rem); }
-    h2 { font-weight: 750; }
-    h3 { font-weight: 700; }
-    p, label, .stCaption { color: #53647d; }
+    .block-container { padding-top: 2rem; padding-bottom: 3rem; max-width: 1600px; }
+    h1, h2, h3 { font-family: 'Manrope', sans-serif !important; letter-spacing: -.035em; color: #f4f8ff; }
+    h1 { font-weight: 800 !important; }
+    h2, h3 { font-weight: 700 !important; }
+    p, label, [data-testid="stMarkdownContainer"] { color: #dce7f7; }
+    [data-testid="stCaptionContainer"], .stCaption { color: var(--muted) !important; }
     [data-testid="stMetric"] {
-      background: var(--glass);
-      border: 1px solid var(--line);
+      background: linear-gradient(145deg, rgba(255,255,255,.12), rgba(255,255,255,.045));
+      border: 1px solid var(--stroke);
       border-radius: 20px;
       padding: 18px 20px;
-      box-shadow: 0 10px 30px rgba(40,64,105,.07), inset 0 1px 0 rgba(255,255,255,.9);
-      backdrop-filter: blur(22px) saturate(165%);
-      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      backdrop-filter: blur(22px);
+      box-shadow: 0 12px 34px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.12);
+      min-height: 112px;
     }
-    [data-testid="stMetricLabel"] { color: #61728b; font-weight: 600; }
-    [data-testid="stMetricValue"] { color: #182b49; font-family: 'Manrope', sans-serif; font-weight: 800; }
-    [data-testid="stTabs"] [data-baseweb="tab-list"] {
-      gap: 7px; background: rgba(255,255,255,.46); padding: 7px;
-      border: 1px solid rgba(255,255,255,.8); border-radius: 18px;
-      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    [data-testid="stMetricLabel"] { color: #b7c8df !important; font-size: .82rem; }
+    [data-testid="stMetricValue"] { color: #f7fbff !important; font-family: 'Manrope', sans-serif; }
+    [data-testid="stTabs"] [role="tablist"] {
+      gap: 7px; background: rgba(255,255,255,.045); padding: 7px;
+      border: 1px solid var(--stroke); border-radius: 18px;
+      backdrop-filter: blur(18px);
     }
     [data-testid="stTabs"] button[role="tab"] {
-      border-radius: 12px; color: #61728b; padding: 9px 15px; font-weight: 600;
+      border-radius: 12px; color: #b9c9de; padding: 9px 15px;
     }
     [data-testid="stTabs"] button[aria-selected="true"] {
-      background: rgba(255,255,255,.92); color: #244b88;
-      box-shadow: 0 3px 12px rgba(43,72,120,.10);
+      background: linear-gradient(135deg, rgba(154,199,255,.24), rgba(174,157,255,.18));
+      color: #fff; border: 1px solid rgba(190,218,255,.25);
     }
-    [data-testid="stVerticalBlockBorderWrapper"] {
-      background: var(--glass); border: 1px solid var(--line);
-      border-radius: 20px; box-shadow: 0 10px 28px rgba(40,64,105,.055);
-      backdrop-filter: blur(20px) saturate(150%);
-      -webkit-backdrop-filter: blur(20px) saturate(150%);
+    [data-testid="stSelectbox"] > div > div, [data-testid="stMultiSelect"] > div > div,
+    [data-testid="stDateInput"] > div > div, [data-testid="stTextInput"] > div > div {
+      background: rgba(255,255,255,.075); border: 1px solid rgba(255,255,255,.17);
+      border-radius: 13px; color: #f4f8ff;
     }
+    [data-testid="stSlider"] [data-baseweb="slider"] { padding-top: 8px; }
+    [data-testid="stDataFrame"], [data-testid="stTable"] {
+      border: 1px solid var(--stroke); border-radius: 16px; overflow: hidden;
+      background: rgba(255,255,255,.045);
+    }
+    [data-testid="stPlotlyChart"] {
+      background: linear-gradient(145deg, rgba(255,255,255,.075), rgba(255,255,255,.025));
+      border: 1px solid var(--stroke); border-radius: 20px;
+      padding: 10px 10px 2px; backdrop-filter: blur(16px);
+    }
+    .hero {
+      padding: 27px 30px; border-radius: 26px; margin: 0 0 22px;
+      background: linear-gradient(115deg, rgba(105,157,219,.20), rgba(153,139,220,.13) 58%, rgba(255,255,255,.055));
+      border: 1px solid rgba(213,231,255,.20); backdrop-filter: blur(26px);
+      box-shadow: 0 18px 48px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.16);
+    }
+    .hero-kicker { color: #b9d8ff; text-transform: uppercase; letter-spacing: .16em; font-size: .72rem; font-weight: 700; }
+    .hero-title { font-family: 'Manrope', sans-serif; font-size: clamp(2rem,4vw,3rem); font-weight: 800; letter-spacing: -.055em; color: #fff; margin: 5px 0 4px; }
+    .hero-sub { color: #c4d2e6; font-size: 1rem; }
+    .section-note { color: #aebed3; font-size: .88rem; margin-top: -.3rem; }
+    .model-card {
+      background: linear-gradient(145deg, rgba(255,255,255,.105), rgba(255,255,255,.035));
+      border: 1px solid var(--stroke); border-radius: 18px; padding: 17px 18px;
+      min-height: 132px; box-shadow: inset 0 1px 0 rgba(255,255,255,.10);
+      backdrop-filter: blur(18px);
+    }
+    .model-name { color: #f4f8ff; font-weight: 700; font-size: 1rem; }
+    .model-meta { color: #aebed3; font-size: .78rem; margin-top: 5px; }
+    .model-key { color: #9dc8ff; font-size: .78rem; margin-top: 10px; }
     .stButton button, .stDownloadButton button {
-      border-radius: 12px; border: 1px solid rgba(255,255,255,.9);
-      background: rgba(255,255,255,.72); color: #274c83;
-      box-shadow: 0 4px 14px rgba(42,72,120,.07);
+      border-radius: 13px; border: 1px solid rgba(192,219,255,.25);
+      background: linear-gradient(135deg, rgba(125,174,232,.24), rgba(160,144,220,.18));
+      color: #f7fbff; transition: all .2s ease;
     }
     .stButton button:hover, .stDownloadButton button:hover {
-      border-color: rgba(90,133,205,.55); background: rgba(255,255,255,.94);
-      color: #183e78;
+      border-color: rgba(205,229,255,.55); background: rgba(157,200,255,.25);
     }
-    [data-baseweb="select"] > div, [data-testid="stDateInput"] input,
-    [data-testid="stTextInput"] input {
-      background: rgba(255,255,255,.72); border-radius: 12px;
-      border-color: rgba(255,255,255,.9);
-    }
-    [data-testid="stDataFrame"], [data-testid="stTable"] {
-      border: 1px solid rgba(255,255,255,.8); border-radius: 14px; overflow: hidden;
-    }
-    [data-testid="stAlert"] { border-radius: 14px; }
-    hr { border-color: rgba(130,151,183,.18); }
-    .hero-kicker { color: #5575a8; font-size: .76rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
-    .hero-subtitle { color: #63748d; font-size: 1rem; margin-top: -.5rem; }
-    .glass-note {
-      background: rgba(255,255,255,.54); border: 1px solid rgba(255,255,255,.82);
-      border-radius: 15px; padding: 12px 16px; color: #536782;
-      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-    }
-    .schema-card {
-      background: rgba(255,255,255,.68); border: 1px solid rgba(255,255,255,.9);
-      border-radius: 16px; padding: 15px 16px; min-height: 116px;
-      box-shadow: 0 7px 20px rgba(40,64,105,.045);
-    }
-    .schema-name { font-family: 'Manrope', sans-serif; color: #1d3558; font-weight: 800; font-size: .98rem; }
-    .schema-kind { color: #71819a; font-size: .76rem; margin-top: 3px; }
-    .schema-key { color: #456aa5; font-size: .78rem; margin-top: 9px; font-weight: 600; }
+    [data-testid="stAlert"] { border-radius: 15px; backdrop-filter: blur(14px); }
+    hr { border-color: rgba(255,255,255,.12); }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-st.markdown('<div class="hero-kicker">Insurance & Reinsurance · Finance Intelligence</div>', unsafe_allow_html=True)
-st.title("FinOps AI")
 st.markdown(
-    '<div class="hero-subtitle">Intelligent Finance Operations & Transformation Platform</div>',
+    """
+    <div class="hero">
+      <div class="hero-kicker">Insurance &amp; Reinsurance · Finance Intelligence</div>
+      <div class="hero-title">FinOps AI</div>
+      <div class="hero-sub">Intelligent Finance Operations &amp; Transformation Platform</div>
+    </div>
+    """,
     unsafe_allow_html=True,
 )
-st.write("")
 st.warning(
     "Synthetic portfolio data. EUR consolidation uses illustrative FX rates. "
     "KPI conventions are for demonstration, not statutory or actuarial reporting."
@@ -154,12 +160,9 @@ except Exception as exc:
     st.error(f"Unable to load relational finance model: {exc}")
     st.stop()
 
-
-# ---------------------------------------------------------------------------
 # Global filters
-# ---------------------------------------------------------------------------
 st.sidebar.markdown("## Analysis workspace")
-st.sidebar.caption("Portfolio scope and reporting period")
+st.sidebar.caption("Filter the portfolio and reporting window.")
 entities = st.sidebar.multiselect(
     "Legal entity", sorted(base["entity_name"].unique()),
     default=sorted(base["entity_name"].unique()),
@@ -172,90 +175,48 @@ lines = st.sidebar.multiselect(
     "Business line", sorted(base["business_line_name"].unique()),
     default=sorted(base["business_line_name"].unique()),
 )
-
 period_dim = tables["periods"].copy()
 period_dim["period_start_date"] = pd.to_datetime(period_dim["period_start_date"], format="%d.%m.%Y")
 period_dim["period_end_date"] = pd.to_datetime(period_dim["period_end_date"], format="%d.%m.%Y")
-period_dim = period_dim.sort_values("period_start_date").reset_index(drop=True)
-min_date = period_dim["period_start_date"].min().date()
-max_date = period_dim["period_end_date"].max().date()
-month_names = {
-    1: "enero", 2: "febrero", 3: "marzo", 4: "abril",
-    5: "mayo", 6: "junio", 7: "julio", 8: "agosto",
-    9: "septiembre", 10: "octubre", 11: "noviembre", 12: "diciembre",
-}
-
-st.sidebar.markdown("---")
-st.sidebar.markdown("### Reporting date")
-date_granularity = st.sidebar.radio(
-    "Filter granularity", ["Día", "Mes", "Año"], horizontal=True, key="global_date_granularity"
+period_dim = period_dim.sort_values("period_start_date")
+min_date = min(period_dim["period_start_date"].min(), transaction_base["posting_date"].min()).date()
+max_date = max(period_dim["period_end_date"].max(), transaction_base["posting_date"].max()).date()
+st.sidebar.markdown("### Reporting dates")
+selected_range = st.sidebar.date_input(
+    "Exact date range",
+    value=(period_dim["period_start_date"].min().date(), period_dim["period_end_date"].max().date()),
+    min_value=min_date,
+    max_value=max_date,
+    format="DD.MM.YYYY",
+    key="global_date_range",
 )
-
-if date_granularity == "Día":
-    selected_dates = st.sidebar.date_input(
-        "Exact date range",
-        value=(min_date, max_date),
-        min_value=min_date,
-        max_value=max_date,
-        format="DD.MM.YYYY",
-        key="global_exact_date_range",
-    )
-    if isinstance(selected_dates, (tuple, list)) and len(selected_dates) == 2:
-        start_date, end_date = selected_dates
-    else:
-        start_date = end_date = selected_dates
-    selected_periods = period_dim.loc[
-        (period_dim["period_start_date"].dt.date <= end_date)
-        & (period_dim["period_end_date"].dt.date >= start_date),
-        "period_id",
-    ].tolist()
-    date_caption = f"{start_date.strftime('%d.%m.%Y')} – {end_date.strftime('%d.%m.%Y')}"
-    st.sidebar.caption("Exact day range. Monthly finance facts are selected when their reporting month overlaps this range; use Transaction explorer for genuinely daily movements.")
-elif date_granularity == "Mes":
-    month_dim = period_dim.copy()
-    month_dim["month_label"] = month_dim["period_start_date"].apply(
-        lambda d: f"{month_names[d.month]} {d.year}"
-    )
-    month_labels = month_dim["month_label"].tolist()
-    month_cols = st.sidebar.columns(2)
-    with month_cols[0]:
-        month_from = st.selectbox("Desde", month_labels, index=0, key="global_month_from")
-    with month_cols[1]:
-        month_to = st.selectbox("Hasta", month_labels, index=len(month_labels) - 1, key="global_month_to")
-    from_idx, to_idx = month_labels.index(month_from), month_labels.index(month_to)
-    if from_idx > to_idx:
-        st.sidebar.error("El mes inicial debe ser anterior o igual al mes final.")
-        st.stop()
-    selected_periods = month_dim.iloc[from_idx:to_idx + 1]["period_id"].tolist()
-    start_date = month_dim.iloc[from_idx]["period_start_date"].date()
-    end_date = month_dim.iloc[to_idx]["period_end_date"].date()
-    date_caption = f"{month_from} – {month_to}"
-    st.sidebar.caption("Selección por meses completos. Los nombres de los meses se muestran en texto.")
+if isinstance(selected_range, (tuple, list)) and len(selected_range) == 2:
+    start_date, end_date = selected_range
+elif isinstance(selected_range, (tuple, list)) and len(selected_range) == 1:
+    start_date = end_date = selected_range[0]
 else:
-    years = sorted(period_dim["period_start_date"].dt.year.unique().tolist())
-    year_cols = st.sidebar.columns(2)
-    with year_cols[0]:
-        year_from = st.selectbox("Desde", years, index=0, key="global_year_from")
-    with year_cols[1]:
-        year_to = st.selectbox("Hasta", years, index=len(years) - 1, key="global_year_to")
-    if year_from > year_to:
-        st.sidebar.error("El año inicial debe ser anterior o igual al año final.")
-        st.stop()
-    selected_periods = period_dim.loc[
-        period_dim["period_start_date"].dt.year.between(year_from, year_to), "period_id"
-    ].tolist()
-    start_date = pd.Timestamp(year=year_from, month=1, day=1).date()
-    end_date = pd.Timestamp(year=year_to, month=12, day=31).date()
-    date_caption = f"{year_from} – {year_to}"
-    st.sidebar.caption("Selección por años naturales.")
-
-st.sidebar.markdown("---")
+    start_date = end_date = selected_range
+if start_date > end_date:
+    st.sidebar.error("The start date must be on or before the end date.")
+    st.stop()
+granularity = st.sidebar.selectbox(
+    "Time aggregation",
+    ["Day", "Month", "Year"],
+    index=1,
+    help="Controls the time grouping of transaction trends. Financial actuals are available at monthly grain.",
+)
+st.sidebar.caption("Actuals and budgets are monthly. The selected exact dates include any reporting month that overlaps the range.")
+st.sidebar.caption("EUR consolidation uses the synthetic period FX table.")
 threshold = st.sidebar.slider(
-    "Variance control threshold", min_value=5, max_value=50,
-    value=15, step=5, format="%d%",
+    "Variance control threshold", min_value=5, max_value=50, value=15, step=5, format="%d%%"
 ) / 100
-st.sidebar.caption("Consolidated monetary values are translated to EUR using synthetic period FX rates.")
 
+# Monthly fact records are selected when their reporting interval overlaps the exact date range.
+selected_periods = period_dim.loc[
+    (period_dim["period_start_date"].dt.date <= end_date)
+    & (period_dim["period_end_date"].dt.date >= start_date),
+    "period_id",
+].tolist()
 filtered = base[
     base["entity_name"].isin(entities)
     & base["region"].isin(regions)
@@ -278,15 +239,14 @@ def pct(value):
     return f"{value:.1%}" if value is not None and pd.notna(value) else "N/A"
 
 
-st.markdown(
-    f'<div class="glass-note"> <b>Active scope</b> &nbsp; {len(filtered):,} fact records'
-    f' &nbsp;·&nbsp; {filtered.entity_name.nunique()} entities'
-    f' &nbsp;·&nbsp; {filtered.business_line_name.nunique()} business lines'
-    f' &nbsp;·&nbsp; {filtered.reporting_period.nunique()} reporting periods'
-    f' &nbsp;·&nbsp; <b>{date_caption}</b></div>',
-    unsafe_allow_html=True,
+def month_name(value):
+    return pd.Timestamp(value).strftime("%B %Y").capitalize()
+
+
+st.caption(
+    f"Showing {len(filtered):,} fact records · {filtered.entity_name.nunique()} entities · "
+    f"{filtered.business_line_name.nunique()} business lines · {filtered.reporting_period.nunique()} monthly periods"
 )
-st.write("")
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("Insurance revenue", eur(totals["insurance_revenue"]), f"{pct(totals['revenue_variance_pct'])} vs budget")
 m2.metric("Claims ratio", pct(totals["claims_ratio"]))
@@ -313,17 +273,15 @@ with overview:
             id_vars=["period_end_date", "reporting_period"],
             var_name="metric", value_name="amount_eur",
         )
-        fig = px.line(trend, x="reporting_period", y="amount_eur", color="metric", markers=True)
-        fig.update_layout(
-            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(255,255,255,.18)",
-            margin=dict(l=12, r=12, t=25, b=12), legend_title_text="",
-        )
+        trend["period_label"] = trend["period_end_date"].map(month_name)
+        fig = px.line(trend, x="period_label", y="amount_eur", color="metric", markers=True)
+        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
         st.plotly_chart(fig, use_container_width=True)
     with right:
         st.subheader("Revenue by business line")
         mix = k.groupby("business_line_name", as_index=False)["insurance_revenue_eur"].sum()
         fig = px.pie(mix, names="business_line_name", values="insurance_revenue_eur", hole=0.58)
-        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", margin=dict(l=10, r=10, t=25, b=10))
+        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
         st.plotly_chart(fig, use_container_width=True)
     st.subheader("Performance by entity")
     entity_view = k.groupby("entity_name", as_index=False).agg(
@@ -333,19 +291,18 @@ with overview:
         underwriting_result_eur=("underwriting_result", "sum"),
     )
     fig = px.bar(
-        entity_view, x="entity_name", y="revenue_eur",
-        color="underwriting_result_eur",
+        entity_view, x="entity_name", y="revenue_eur", color="underwriting_result_eur",
         title="Insurance revenue (EUR), coloured by underwriting result",
     )
-    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(255,255,255,.18)")
+    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
     st.plotly_chart(fig, use_container_width=True)
 
 with performance:
     st.subheader("Insurance performance indicators")
     ratio_cols = [
-        "claims_ratio", "acquisition_ratio", "operating_expense_ratio",
-        "expense_ratio", "combined_ratio", "underwriting_margin",
-        "paid_to_incurred_ratio", "reserve_to_incurred_ratio", "premium_to_revenue_ratio",
+        "claims_ratio", "acquisition_ratio", "operating_expense_ratio", "expense_ratio",
+        "combined_ratio", "underwriting_margin", "paid_to_incurred_ratio",
+        "reserve_to_incurred_ratio", "premium_to_revenue_ratio",
     ]
     choice = st.selectbox("Select KPI for trend analysis", ratio_cols, index=4)
     trend = k.groupby(["period_end_date", "reporting_period"], as_index=False).agg(
@@ -366,11 +323,9 @@ with performance:
     trend["paid_to_incurred_ratio"] = trend["paid"] / trend["claims"]
     trend["reserve_to_incurred_ratio"] = trend["reserves"] / trend["claims"]
     trend["premium_to_revenue_ratio"] = trend["premiums"] / trend["revenue"]
-    fig = px.line(
-        trend, x="reporting_period", y=choice, markers=True,
-        title=f"{choice.replace('_', ' ').title()} by reporting period",
-    )
-    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(255,255,255,.18)")
+    trend["period_label"] = trend["period_end_date"].map(month_name)
+    fig = px.line(trend, x="period_label", y=choice, markers=True, title=f"{choice.replace('_', ' ').title()} by reporting period")
+    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
     st.plotly_chart(fig, use_container_width=True)
     line_view = k.groupby("business_line_name", as_index=False).agg(
         revenue_eur=("insurance_revenue_eur", "sum"),
@@ -382,10 +337,9 @@ with performance:
         line_view["claims_eur"] + line_view["acquisition_eur"] + line_view["opex_eur"]
     ) / line_view["revenue_eur"]
     st.subheader("Combined ratio by business line")
-    st.plotly_chart(
-        px.bar(line_view, x="business_line_name", y="combined_ratio", text_auto=".1%"),
-        use_container_width=True,
-    )
+    fig = px.bar(line_view, x="business_line_name", y="combined_ratio", text_auto=".1%")
+    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
+    st.plotly_chart(fig, use_container_width=True)
     st.subheader("Detailed KPI records")
     display_cols = [
         "entity_name", "reporting_period_label", "business_line_name",
@@ -403,24 +357,16 @@ with budget:
         budget_claims=("budget_claims_eur", "sum"),
     )
     budget_view["revenue_variance"] = budget_view["actual_revenue"] - budget_view["budget_revenue"]
-    budget_view["revenue_variance_pct"] = (
-        budget_view["revenue_variance"] / budget_view["budget_revenue"].replace(0, float("nan"))
-    )
+    budget_view["revenue_variance_pct"] = budget_view["revenue_variance"] / budget_view["budget_revenue"].replace(0, float("nan"))
     fig = px.bar(
-        budget_view.melt(
-            "entity_name", value_vars=["actual_revenue", "budget_revenue"],
-            var_name="scenario", value_name="amount_eur",
-        ),
+        budget_view.melt("entity_name", value_vars=["actual_revenue", "budget_revenue"], var_name="scenario", value_name="amount_eur"),
         x="entity_name", y="amount_eur", color="scenario", barmode="group",
     )
-    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(255,255,255,.18)")
+    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
     st.plotly_chart(fig, use_container_width=True)
     st.dataframe(
         budget_view.style.format({
-            c: "€{:,.0f}" for c in [
-                "actual_revenue", "budget_revenue", "actual_claims",
-                "budget_claims", "revenue_variance",
-            ]
+            c: "€{:,.0f}" for c in ["actual_revenue", "budget_revenue", "actual_claims", "budget_claims", "revenue_variance"]
         }).format({"revenue_variance_pct": "{:.1%}"}),
         use_container_width=True, hide_index=True,
     )
@@ -430,9 +376,7 @@ with budget:
         budget_revenue=("budget_revenue_eur", "sum"),
     )
     detail["revenue_variance"] = detail["actual_revenue"] - detail["budget_revenue"]
-    detail["revenue_variance_pct"] = (
-        detail["revenue_variance"] / detail["budget_revenue"].replace(0, float("nan"))
-    )
+    detail["revenue_variance_pct"] = detail["revenue_variance"] / detail["budget_revenue"].replace(0, float("nan"))
     st.dataframe(
         detail.style.format({
             "actual_revenue": "€{:,.0f}", "budget_revenue": "€{:,.0f}",
@@ -452,25 +396,13 @@ with controls:
         st.success("No exceptions under the selected threshold and filters.")
     else:
         severity_filter = st.multiselect("Severity", ["high", "medium"], default=["high", "medium"])
-        st.dataframe(
-            exceptions[exceptions["severity"].isin(severity_filter)],
-            use_container_width=True, hide_index=True,
-        )
-        st.download_button(
-            "Download exceptions CSV", exceptions.to_csv(index=False),
-            "finops_ai_exceptions.csv", "text/csv",
-        )
-    st.caption(
-        "Controls are read-only. Exceptions require investigation and human approval; "
-        "no journal entries or source records are changed."
-    )
+        st.dataframe(exceptions[exceptions["severity"].isin(severity_filter)], use_container_width=True, hide_index=True)
+        st.download_button("Download exceptions CSV", exceptions.to_csv(index=False), "finops_ai_exceptions.csv", "text/csv")
+    st.caption("Controls are read-only. Exceptions require investigation and human approval; no journal entries or source records are changed.")
 
 with transactions_tab:
     st.subheader("Transaction-level finance ledger")
-    st.caption(
-        "Synthetic posting-level data. Posting date drives the reporting period; "
-        "document date is retained separately for audit and cut-off analysis."
-    )
+    st.markdown('<div class="section-note">Exact posting and document date filters. Use the calendar to select any start and end date.</div>', unsafe_allow_html=True)
     tx_filtered = transaction_base[
         transaction_base["entity_name"].isin(entities)
         & transaction_base["region"].isin(regions)
@@ -480,48 +412,42 @@ with transactions_tab:
     if tx_filtered.empty:
         st.info("No transactions match the global filters.")
     else:
-        tx_min = min(tx_filtered["posting_date"].min(), tx_filtered["document_date"].min()).date()
-        tx_max = max(tx_filtered["posting_date"].max(), tx_filtered["document_date"].max()).date()
+        min_post, max_post = tx_filtered["posting_date"].min().date(), tx_filtered["posting_date"].max().date()
+        min_doc, max_doc = tx_filtered["document_date"].min().date(), tx_filtered["document_date"].max().date()
         date_filters = st.columns(2)
         with date_filters[0]:
             st.markdown("**Posting date**")
             posting_range = st.date_input(
-                "From – to", value=(tx_filtered["posting_date"].min().date(), tx_filtered["posting_date"].max().date()),
-                min_value=tx_min, max_value=tx_max, format="DD.MM.YYYY", key="txn_post_range",
+                "Posting date range", value=(max(min_post, start_date), min(max_post, end_date)),
+                min_value=min_post, max_value=max_post, format="DD.MM.YYYY", key="txn_post_range",
             )
         with date_filters[1]:
             st.markdown("**Document date**")
             document_range = st.date_input(
-                "From – to", value=(tx_filtered["document_date"].min().date(), tx_filtered["document_date"].max().date()),
-                min_value=tx_min, max_value=tx_max, format="DD.MM.YYYY", key="txn_doc_range",
+                "Document date range", value=(min_doc, max_doc),
+                min_value=min_doc, max_value=max_doc, format="DD.MM.YYYY", key="txn_doc_range",
             )
+        def unpack_range(value):
+            if isinstance(value, (tuple, list)) and len(value) == 2:
+                return value[0], value[1]
+            if isinstance(value, (tuple, list)) and len(value) == 1:
+                return value[0], value[0]
+            return value, value
+        posting_from, posting_to = unpack_range(posting_range)
+        document_from, document_to = unpack_range(document_range)
         metric_options = ["All"] + sorted(tx_filtered["financial_metric"].unique().tolist())
         source_options = ["All"] + sorted(tx_filtered["source_system"].unique().tolist())
-        filter_cols = st.columns(2)
-        with filter_cols[0]:
+        filters = st.columns(2)
+        with filters[0]:
             selected_metric = st.selectbox("Financial measure", metric_options, key="txn_metric")
-        with filter_cols[1]:
+        with filters[1]:
             selected_source = st.selectbox("Source system", source_options, key="txn_source")
-
-        def date_bounds(value, fallback_min, fallback_max):
-            if isinstance(value, (tuple, list)) and len(value) == 2:
-                return pd.Timestamp(value[0]), pd.Timestamp(value[1])
-            if isinstance(value, (tuple, list)) and len(value) == 1:
-                return pd.Timestamp(value[0]), pd.Timestamp(fallback_max)
-            return pd.Timestamp(fallback_min), pd.Timestamp(fallback_max)
-
-        posting_from, posting_to = date_bounds(
-            posting_range, tx_filtered["posting_date"].min().date(), tx_filtered["posting_date"].max().date()
-        )
-        document_from, document_to = date_bounds(
-            document_range, tx_filtered["document_date"].min().date(), tx_filtered["document_date"].max().date()
-        )
         if posting_from > posting_to or document_from > document_to:
             st.error("The start date must be on or before the end date.")
             st.stop()
         tx_filtered = tx_filtered[
-            tx_filtered["posting_date"].between(posting_from, posting_to)
-            & tx_filtered["document_date"].between(document_from, document_to)
+            tx_filtered["posting_date"].dt.date.between(posting_from, posting_to)
+            & tx_filtered["document_date"].dt.date.between(document_from, document_to)
         ]
         if selected_metric != "All":
             tx_filtered = tx_filtered[tx_filtered["financial_metric"] == selected_metric]
@@ -534,129 +460,122 @@ with transactions_tab:
         if tx_filtered.empty:
             st.info("No transactions match the selected detail filters.")
         else:
-            daily = tx_filtered.groupby("posting_date", as_index=False)["amount_eur"].sum().sort_values("posting_date")
-            daily["posting_date_label"] = daily["posting_date"].dt.strftime("%d.%m.%Y")
-            fig = px.bar(daily, x="posting_date_label", y="amount_eur", title="Gross postings by posting date")
-            fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(255,255,255,.18)")
+            if granularity == "Day":
+                tx_filtered["time_bucket"] = tx_filtered["posting_date"].dt.strftime("%d.%m.%Y")
+            elif granularity == "Month":
+                tx_filtered["time_bucket"] = tx_filtered["posting_date"].dt.strftime("%B %Y").str.capitalize()
+            else:
+                tx_filtered["time_bucket"] = tx_filtered["posting_date"].dt.strftime("%Y")
+            daily = tx_filtered.groupby("time_bucket", as_index=False)["amount_eur"].sum()
+            fig = px.bar(daily, x="time_bucket", y="amount_eur", title=f"Gross postings by {granularity.lower()}")
+            fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
             st.plotly_chart(fig, use_container_width=True)
             metric_summary = tx_filtered.groupby("financial_metric", as_index=False).agg(
-                transaction_count=("transaction_id", "count"),
-                amount_eur=("amount_eur", "sum"),
+                transaction_count=("transaction_id", "count"), amount_eur=("amount_eur", "sum")
             )
             st.dataframe(metric_summary, use_container_width=True, hide_index=True)
             display_tx = tx_filtered.copy()
             for date_col in ["posting_date", "document_date"]:
                 display_tx[date_col] = display_tx[date_col].dt.strftime("%d.%m.%Y")
             columns = [
-                "transaction_id", "source_document_id", "line_item", "posting_date",
-                "document_date", "entity_name", "business_line_name", "period_id",
-                "financial_metric", "gl_account", "account_description", "dr_cr",
-                "amount_local", "currency", "amount_eur", "source_system", "journal_status",
+                "transaction_id", "source_document_id", "line_item", "posting_date", "document_date",
+                "entity_name", "business_line_name", "period_id", "financial_metric", "gl_account",
+                "account_description", "dr_cr", "amount_local", "currency", "amount_eur",
+                "source_system", "journal_status",
             ]
             st.dataframe(display_tx[columns], use_container_width=True, hide_index=True)
-            st.download_button(
-                "Download transaction detail", display_tx[columns].to_csv(index=False),
-                "finops_ai_transactions.csv", "text/csv",
-            )
-    st.caption(
-        "Amounts are positive gross line values; D/C indicates debit or credit. "
-        "Signed amount is debit-positive and credit-negative. Illustrative subledger-style records, not a balanced general ledger."
-    )
+            st.download_button("Download transaction detail", display_tx[columns].to_csv(index=False), "finops_ai_transactions.csv", "text/csv")
+    st.caption("Amounts are positive gross line values; D/C indicates debit or credit. Signed amount is debit-positive and credit-negative. Illustrative subledger-style records, not a balanced general ledger.")
 
 with data_tab:
     st.subheader("Relational data architecture")
     st.markdown(
-        '<div class="glass-note">A relational model connects master data, monthly financial facts, '
-        'exchange rates and posting-level transactions. Primary keys identify records; foreign keys '
-        'preserve referential integrity.</div>',
+        '<div class="section-note">A navigable overview of the dimensions, financial facts and transaction-level lineage that power the dashboard.</div>',
         unsafe_allow_html=True,
     )
-    st.write("")
-    table_specs = [
-        ("entities", "Master data", "entity_id", "Legal entities, region and functional currency."),
-        ("business_lines", "Master data", "business_line_id", "Insurance business-line dimension."),
-        ("periods", "Calendar", "period_id", "Monthly reporting periods and date boundaries."),
-        ("actuals", "Financial fact", "actual_id", "Monthly actual financial amounts by entity and business line."),
-        ("budgets", "Financial fact", "budget_id", "Monthly budget amounts at the same fact grain as actuals."),
-        ("fx_rates", "Reference data", "fx_rate_id", "Period-specific currency conversion rates to EUR."),
-        ("transactions", "Transaction fact", "transaction_id", "Posting-level movements linked back to monthly actuals."),
-    ]
-    counts = {name: len(frame) for name, frame in tables.items()}
-    cols = st.columns(4)
-    for idx, (name, kind, key, description) in enumerate(table_specs):
-        with cols[idx % 4]:
+    table_descriptions = {
+        "entities": ("Legal entities", "Master data", "entity_id · PK", "Currency, region and legal-entity attributes"),
+        "business_lines": ("Business lines", "Master data", "business_line_id · PK", "Insurance portfolio segmentation"),
+        "periods": ("Reporting periods", "Time dimension", "period_id · PK", "Monthly start and end dates"),
+        "fx_rates": ("FX rates", "Reference data", "fx_rate_id · PK", "Period and currency conversion to EUR"),
+        "actuals": ("Actuals", "Financial fact", "actual_id · PK", "Monthly actual financial measures"),
+        "budgets": ("Budgets", "Financial fact", "budget_id · PK", "Monthly plan and budget measures"),
+        "transactions": ("Transactions", "Posting-level fact", "transaction_id · PK", "Dated source movements linked to actuals"),
+    }
+    preferred_order = ["entities", "business_lines", "periods", "fx_rates", "actuals", "budgets", "transactions"]
+    cards = st.columns(4)
+    for index, name in enumerate(preferred_order):
+        frame = tables[name]
+        title, layer, key, description = table_descriptions[name]
+        with cards[index % 4]:
             st.markdown(
-                f'<div class="schema-card"><div class="schema-name">{name}.csv</div>'
-                f'<div class="schema-kind">{kind} · {counts[name]:,} records</div>'
-                f'<div class="schema-key">PK · {key}</div>'
-                f'<div class="schema-kind">{description}</div></div>',
+                f'<div class="model-card"><div class="model-name">{title}</div>'
+                f'<div class="model-meta">{layer} · {len(frame):,} records</div>'
+                f'<div class="model-key">{key}</div><div class="model-meta">{description}</div></div>',
                 unsafe_allow_html=True,
             )
-    st.write("")
-    st.subheader("Entity relationship diagram")
-    relationship_diagram = """
-    digraph FinOpsModel {
-      graph [rankdir=LR, bgcolor="transparent", pad="0.25", nodesep="0.45", ranksep="0.7", splines=ortho];
-      node [shape=box, style="rounded,filled", fillcolor="#ffffff", color="#a9bfdf", fontname="Arial", fontsize=10, margin="0.16,0.10"];
-      edge [color="#7696c5", penwidth=1.35, arrowsize=0.7, fontname="Arial", fontsize=8];
-      entities [label="ENTITIES\\nPK entity_id"];
-      business_lines [label="BUSINESS LINES\\nPK business_line_id"];
-      periods [label="REPORTING PERIODS\\nPK period_id"];
-      actuals [label="ACTUALS\\nPK actual_id\\nUnique: entity + period + line", fillcolor="#e8f0ff"];
-      budgets [label="BUDGETS\\nPK budget_id\\nUnique: entity + period + line", fillcolor="#e8f0ff"];
-      fx_rates [label="FX RATES\\nPK fx_rate_id\\nUnique: period + currency"];
-      transactions [label="TRANSACTIONS\\nPK transaction_id\\nFK actual_id", fillcolor="#e6f6f1"];
-      entities -> actuals [label="1 : N"];
-      entities -> budgets [label="1 : N"];
-      entities -> transactions [label="1 : N"];
-      business_lines -> actuals [label="1 : N"];
-      business_lines -> budgets [label="1 : N"];
-      business_lines -> transactions [label="1 : N"];
-      periods -> actuals [label="1 : N"];
-      periods -> budgets [label="1 : N"];
-      periods -> fx_rates [label="1 : N"];
-      periods -> transactions [label="1 : N"];
-      actuals -> transactions [label="1 : N"];
-    }
-    """
-    st.graphviz_chart(relationship_diagram, use_container_width=True)
-    st.caption(
-        "The actuals and budgets tables share the unique grain entity + reporting period + business line. "
-        "Each transaction references its corresponding actuals record through actual_id."
+    st.markdown("### Relationship map")
+    st.markdown(
+        """
+        <div class="model-card">
+          <div class="model-name">Master &amp; reference dimensions</div>
+          <div class="model-meta">entities · business_lines · reporting_periods · fx_rates</div>
+          <div class="model-key">One-to-many relationships into the financial facts</div>
+          <hr>
+          <div class="model-name">Monthly financial layer</div>
+          <div class="model-meta">actuals and budgets share a unique grain: entity + period + business line</div>
+          <div class="model-key">actuals.actual_id → transactions.actual_id</div>
+          <hr>
+          <div class="model-name">Transaction-level lineage</div>
+          <div class="model-meta">Each movement references an entity, business line, reporting period and monthly actual.</div>
+          <div class="model-key">Transactions reconcile to the seven monthly actual measures.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
-    st.subheader("Table dictionary")
-    for name, kind, key, description in table_specs:
-        with st.expander(f"{name}.csv  ·  {counts[name]:,} records"):
-            frame = tables[name]
-            key_cols = [key]
-            fk_map = {
-                "actuals": ["entity_id", "period_id", "business_line_id"],
-                "budgets": ["entity_id", "period_id", "business_line_id"],
-                "fx_rates": ["period_id"],
-                "transactions": ["entity_id", "period_id", "business_line_id", "actual_id"],
-            }
-            columns_info = []
-            for column in frame.columns:
-                role = "PK" if column in key_cols else ("FK" if column in fk_map.get(name, []) else "Attribute")
-                columns_info.append({
-                    "Field": column,
-                    "Role": role,
-                    "Data type": str(frame[column].dtype),
-                    "Example": str(frame[column].dropna().iloc[0]) if not frame[column].dropna().empty else "—",
-                })
-            st.caption(description)
-            st.dataframe(pd.DataFrame(columns_info), use_container_width=True, hide_index=True)
-    st.subheader("Filtered monthly finance fact")
-    display_model = k.copy()
-    for date_col in ["period_start_date", "period_end_date"]:
-        display_model[date_col] = display_model[date_col].dt.strftime("%d.%m.%Y")
-    st.dataframe(display_model, use_container_width=True, hide_index=True)
-    st.download_button(
-        "Download filtered finance model", display_model.to_csv(index=False),
-        "finops_ai_filtered_model.csv", "text/csv",
+    relation_rows = [
+        ("entities", "entity_id", "actuals / budgets / transactions", "1 : N"),
+        ("business_lines", "business_line_id", "actuals / budgets / transactions", "1 : N"),
+        ("periods", "period_id", "actuals / budgets / fx_rates / transactions", "1 : N"),
+        ("actuals", "actual_id", "transactions", "1 : N"),
+        ("periods + currency", "composite key", "fx_rates", "Unique"),
+        ("entity + period + business line", "composite grain", "actuals / budgets", "Unique"),
+    ]
+    st.markdown("### Referential relationships")
+    st.dataframe(
+        pd.DataFrame(relation_rows, columns=["Parent / key", "Key type", "Child tables", "Cardinality"]),
+        use_container_width=True, hide_index=True,
     )
+    st.markdown("### Dataset inventory")
+    inventory = pd.DataFrame([
+        {
+            "Table": table_descriptions[name][0],
+            "Technical name": name,
+            "Layer": table_descriptions[name][1],
+            "Records": len(tables[name]),
+            "Columns": len(tables[name].columns),
+        }
+        for name in preferred_order
+    ])
+    st.dataframe(inventory, use_container_width=True, hide_index=True)
+    with st.expander("Inspect monthly finance model", expanded=False):
+        display_model = k.copy()
+        for date_col in ["period_start_date", "period_end_date"]:
+            display_model[date_col] = display_model[date_col].dt.strftime("%d.%m.%Y")
+        st.dataframe(display_model, use_container_width=True, hide_index=True)
+        st.download_button(
+            "Download filtered finance model", display_model.to_csv(index=False),
+            "finops_ai_filtered_model.csv", "text/csv",
+        )
+    with st.expander("Inspect source tables", expanded=False):
+        source_table = st.selectbox("Source table", preferred_order, key="model_source_table")
+        st.dataframe(tables[source_table], use_container_width=True, hide_index=True)
+        st.download_button(
+            "Download selected source table", tables[source_table].to_csv(index=False),
+            f"finops_ai_{source_table}.csv", "text/csv",
+        )
 
 st.caption(
-    "All figures are synthetic. Combined ratio = (claims incurred + acquisition costs + operating expenses) "
-    "/ insurance revenue in this prototype. Not a universal statutory or actuarial definition."
+    "All figures are synthetic. Combined ratio = (claims incurred + acquisition costs + operating expenses) / "
+    "insurance revenue in this prototype. Not a universal statutory or actuarial definition."
 )
