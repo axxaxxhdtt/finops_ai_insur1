@@ -64,6 +64,24 @@ def test_transaction_amounts_reconcile_to_monthly_actuals():
 
 
 
+
+def test_transaction_must_match_referenced_actual_composite_grain():
+    tables = {
+        "entities": pd.DataFrame({"entity_id": ["E1", "E2"], "currency": ["EUR", "EUR"]}),
+        "business_lines": pd.DataFrame({"business_line_id": ["L1"]}),
+        "periods": pd.DataFrame({"period_id": ["2026-01"]}),
+        "actuals": pd.DataFrame({"actual_id": ["A1"], "entity_id": ["E1"], "period_id": ["2026-01"], "business_line_id": ["L1"], "insurance_revenue": [100.0]}),
+        "budgets": pd.DataFrame({"budget_id": ["B1"], "entity_id": ["E1"], "period_id": ["2026-01"], "business_line_id": ["L1"]}),
+        "fx_rates": pd.DataFrame({"fx_rate_id": ["F1", "F2"], "period_id": ["2026-01", "2026-01"], "currency": ["EUR", "EUR"], "rate_to_eur": [1.0, 1.0]}),
+        "transactions": pd.DataFrame({
+            "transaction_id": ["T1"], "entity_id": ["E2"], "period_id": ["2026-01"],
+            "business_line_id": ["L1"], "actual_id": ["A1"], "posting_date": ["05.01.2026"],
+            "document_date": ["04.01.2026"], "amount_local": [100.0], "currency": ["EUR"],
+            "dr_cr": ["C"], "financial_metric": ["insurance_revenue"],
+        }),
+    }
+    assert any(issue["code"] == "TRANSACTION_GRAIN_MISMATCH" for issue in validate_relational_data(tables))
+
 def test_full_synthetic_dataset_and_balance_snapshots_reconcile():
     root = Path(__file__).resolve().parents[1] / "data" / "sample" / "relational"
     tables = load_tables(root)
