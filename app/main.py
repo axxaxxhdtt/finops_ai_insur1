@@ -415,8 +415,8 @@ with transactions_tab:
     if tx_filtered.empty:
         st.info("No transactions match the global filters.")
     else:
-        min_post, max_post = tx_filtered["posting_date"].min().date(), tx_filtered["posting_date"].max().date()
-        min_doc, max_doc = tx_filtered["document_date"].min().date(), tx_filtered["document_date"].max().date()
+        min_post, max_post = transaction_base["posting_date"].min().date(), transaction_base["posting_date"].max().date()
+        min_doc, max_doc = transaction_base["document_date"].min().date(), transaction_base["document_date"].max().date()
         date_filters = st.columns(2)
         with date_filters[0]:
             st.markdown("**Posting date**")
