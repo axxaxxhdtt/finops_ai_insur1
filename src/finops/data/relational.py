@@ -82,5 +82,8 @@ def build_finance_model(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     )
     for col in NUMERIC_COLUMNS:
         model[f"{col}_eur"] = model[col] * model["rate_to_eur"]
-    model["reporting_period"] = model["period_id"]
+    model["period_start_date"] = pd.to_datetime(model["period_start_date"], format="%d.%m.%Y", errors="raise")
+    model["period_end_date"] = pd.to_datetime(model["period_end_date"], format="%d.%m.%Y", errors="raise")
+    model["reporting_period"] = model["period_end_date"].dt.strftime("%d.%m.%Y")
+    model["reporting_period_label"] = model["period_start_date"].dt.strftime("%d.%m.%Y") + " – " + model["period_end_date"].dt.strftime("%d.%m.%Y")
     return model
