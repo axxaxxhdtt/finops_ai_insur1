@@ -293,7 +293,7 @@ st.caption(
 )
 st.caption("Headline flow KPIs use postings within the exact date range. No daily budget comparison is calculated because the source budget is monthly. Technical reserves use the latest available month-end snapshot on or before the end date.")
 m1, m2, m3, m4 = st.columns(4)
-m1.metric("Insurance revenue", eur(totals["insurance_revenue"]), "Actuals only · no daily budget")
+m1.metric("Insurance revenue", eur(totals["insurance_revenue"]))
 m2.metric("Claims ratio", pct(totals["claims_ratio"]))
 m3.metric("Combined ratio", pct(totals["combined_ratio"]))
 m4.metric("Underwriting result", eur(totals["underwriting_result"]), f"Margin {pct(totals['underwriting_margin'])}")
