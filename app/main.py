@@ -454,26 +454,36 @@ with daily_performance:
         "insurance_revenue", "claims_incurred", "claims_paid",
         "acquisition_costs", "operating_expenses", "premiums",
     ])].copy()
-    daily_flow["day"] = daily_flow["posting_date"].dt.date
+
+    def reporting_bucket(date_series):
+        dates = pd.to_datetime(date_series)
+        if granularity == "Day":
+            return dates.dt.strftime("%d.%m.%Y")
+        if granularity == "Month":
+            return dates.map(month_name)
+        return dates.dt.strftime("%Y")
+
+    daily_flow["time_bucket"] = reporting_bucket(daily_flow["posting_date"])
     daily_series = daily_flow.pivot_table(
-        index="day", columns="financial_metric", values="amount_eur", aggfunc="sum", fill_value=0
+        index="time_bucket", columns="financial_metric", values="amount_eur", aggfunc="sum", fill_value=0
     ).reset_index()
-    daily_series["day"] = pd.to_datetime(daily_series["day"])
     if not daily_series.empty:
         plot_cols = [c for c in ["insurance_revenue", "claims_incurred", "claims_paid"] if c in daily_series]
-        daily_long = daily_series.melt(id_vars="day", value_vars=plot_cols, var_name="measure", value_name="amount_eur")
-        fig = px.line(daily_long, x="day", y="amount_eur", color="measure", markers=True, title="Daily posted financial flows")
+        daily_long = daily_series.melt(id_vars="time_bucket", value_vars=plot_cols, var_name="measure", value_name="amount_eur")
+        fig = px.line(daily_long, x="time_bucket", y="amount_eur", color="measure", markers=True, title=f"Posted financial flows by {granularity.lower()}")
         fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
         st.plotly_chart(fig, use_container_width=True)
-    daily_budget_total = daily_budget.groupby("phasing_date", as_index=False)["budget_revenue_eur"].sum()
-    daily_actual_total = daily_tx[daily_tx["financial_metric"] == "insurance_revenue"].groupby("posting_date", as_index=False)["amount_eur"].sum()
-    daily_compare = daily_budget_total.merge(daily_actual_total, left_on="phasing_date", right_on="posting_date", how="outer")
+    daily_budget["time_bucket"] = reporting_bucket(daily_budget["phasing_date"])
+    daily_actual = daily_tx[daily_tx["financial_metric"] == "insurance_revenue"].copy()
+    daily_actual["time_bucket"] = reporting_bucket(daily_actual["posting_date"])
+    budget_by_bucket = daily_budget.groupby("time_bucket", as_index=False)["budget_revenue_eur"].sum()
+    actual_by_bucket = daily_actual.groupby("time_bucket", as_index=False)["amount_eur"].sum()
+    daily_compare = budget_by_bucket.merge(actual_by_bucket, on="time_bucket", how="outer")
     if not daily_compare.empty:
-        daily_compare["date"] = daily_compare["phasing_date"].fillna(daily_compare["posting_date"])
         daily_compare[["budget_revenue_eur", "amount_eur"]] = daily_compare[["budget_revenue_eur", "amount_eur"]].fillna(0)
         daily_compare = daily_compare.rename(columns={"budget_revenue_eur": "phased_budget_eur", "amount_eur": "actual_revenue_eur"})
-        st.subheader("Revenue: daily actuals vs phased budget")
-        fig = px.bar(daily_compare, x="date", y=["actual_revenue_eur", "phased_budget_eur"], barmode="group")
+        st.subheader(f"Revenue: actuals vs phased budget by {granularity.lower()}")
+        fig = px.bar(daily_compare, x="time_bucket", y=["actual_revenue_eur", "phased_budget_eur"], barmode="group")
         fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
         st.plotly_chart(fig, use_container_width=True)
     st.subheader("Balance sheet snapshot")
