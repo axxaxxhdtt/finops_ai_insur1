@@ -1,8 +1,7 @@
 from pathlib import Path
 import pandas as pd
 from finops.data.relational import (
-    validate_relational_data, load_tables, build_daily_budget_model,
-    build_balance_snapshot_model,
+    validate_relational_data, load_tables, build_balance_snapshot_model,
 )
 
 def test_relational_model_has_no_key_or_reference_issues():
@@ -65,19 +64,14 @@ def test_transaction_amounts_reconcile_to_monthly_actuals():
 
 
 
-def test_full_synthetic_dataset_daily_models_reconcile():
+def test_full_synthetic_dataset_and_balance_snapshots_reconcile():
     root = Path(__file__).resolve().parents[1] / "data" / "sample" / "relational"
     tables = load_tables(root)
     assert validate_relational_data(tables) == []
 
-    daily_budget = build_daily_budget_model(tables)
     snapshots = build_balance_snapshot_model(tables)
-    assert len(daily_budget) == 2172
+    assert "daily_budget_phasing" not in tables
     assert len(snapshots) == len(tables["actuals"]) == 72
-
-    daily_totals = daily_budget.groupby("budget_id")["budget_revenue"].sum().sort_index()
-    monthly_totals = tables["budgets"].set_index("budget_id")["budget_revenue"].sort_index()
-    pd.testing.assert_series_equal(daily_totals.round(2), monthly_totals.round(2), check_names=False, check_dtype=False)
 
 
 def test_streamlit_app_has_valid_python_syntax():
