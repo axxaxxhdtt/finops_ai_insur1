@@ -1,6 +1,6 @@
 # Relational data dictionary
 
-All records are synthetic. CSV files are normalized into dimensions, actuals, budgets and exchange rates. IDs are stable technical keys.
+All records are synthetic. CSV files are normalized into dimensions, monthly actuals, budgets, exchange rates and transaction-level postings. IDs are stable technical keys.
 
 ## Dimensions
 - `entities.csv`: `entity_id` (PK), entity_name, country, region, currency (functional currency).
@@ -13,6 +13,10 @@ All records are synthetic. CSV files are normalized into dimensions, actuals, bu
 - `budgets.csv`: `budget_id` (PK), entity_id (FK), period_id (FK), business_line_id (FK), budget_revenue, budget_premiums, budget_claims, budget_acquisition_costs, budget_operating_expenses.
 
 Actuals and budgets have a unique grain of entity_id + period_id + business_line_id. Each fact joins to dimensions through foreign keys. Currency is inherited from the legal entity and converted to EUR using the period-specific FX rate. Values are synthetic and FX rates are illustrative.
+
+- `transactions.csv`: `transaction_id` (PK), source_document_id, line_item, entity_id (FK), period_id (FK), business_line_id (FK), actual_id (FK to actuals), posting_date, document_date (both `dd.mm.yyyy`), financial_metric, gl_account, account_description, dr_cr (D/C), amount_local, currency, source_system, journal_status. Multiple postings map to one monthly actuals record; each measure is split across three posting dates for demonstration.
+
+Transactions inherit currency from the entity and are translated using period-specific FX rates. `amount_local` is a positive gross line amount; `dr_cr` identifies debit or credit. Signed amount fields are debit-positive / credit-negative analytical fields, not proof of a balanced general ledger.
 
 ## KPI catalogue
 - Claims ratio = claims incurred / insurance revenue.
