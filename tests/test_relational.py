@@ -1,5 +1,9 @@
+from pathlib import Path
 import pandas as pd
-from finops.data.relational import validate_relational_data
+from finops.data.relational import (
+    validate_relational_data, load_tables, build_daily_budget_model,
+    build_balance_snapshot_model,
+)
 
 def test_relational_model_has_no_key_or_reference_issues():
     tables = {
@@ -58,3 +62,24 @@ def test_transaction_amounts_reconcile_to_monthly_actuals():
     assert not any(issue["code"] == "TRANSACTION_RECONCILIATION" for issue in validate_relational_data(tables))
     tables["transactions"].loc[1, "amount_local"] = 55.0
     assert any(issue["code"] == "TRANSACTION_RECONCILIATION" for issue in validate_relational_data(tables))
+
+
+
+def test_full_synthetic_dataset_daily_models_reconcile():
+    root = Path(__file__).resolve().parents[1] / "data" / "sample" / "relational"
+    tables = load_tables(root)
+    assert validate_relational_data(tables) == []
+
+    daily_budget = build_daily_budget_model(tables)
+    snapshots = build_balance_snapshot_model(tables)
+    assert len(daily_budget) == 2172
+    assert len(snapshots) == len(tables["actuals"]) == 72
+
+    daily_totals = daily_budget.groupby("budget_id")["budget_revenue"].sum().sort_index()
+    monthly_totals = tables["budgets"].set_index("budget_id")["budget_revenue"].sort_index()
+    pd.testing.assert_series_equal(daily_totals.round(2), monthly_totals.round(2), check_names=False)
+
+
+def test_streamlit_app_has_valid_python_syntax():
+    app_path = Path(__file__).resolve().parents[1] / "app" / "main.py"
+    compile(app_path.read_text(encoding="utf-8"), str(app_path), "exec")
