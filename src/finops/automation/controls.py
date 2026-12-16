@@ -22,10 +22,15 @@ def detect_exceptions(df: pd.DataFrame) -> pd.DataFrame:
     entity_col = next((c for c in ("entity_name", "entity", "entity_id") if c in source), None)
     period_col = next((c for c in ("reporting_period_label", "reporting_period", "period_id") if c in source), None)
     line_col = next((c for c in ("business_line_name", "business_line", "business_line_id") if c in source), None)
+    def context_values(column):
+        if column is None:
+            return pd.Series("Unknown", index=source.index, dtype="object")
+        return source[column]
+
     context = pd.DataFrame({
-        "entity": source[entity_col] if entity_col else "Unknown",
-        "period": source[period_col] if period_col else "Unknown",
-        "business_line": source[line_col] if line_col else "Unknown",
+        "entity": context_values(entity_col),
+        "period": context_values(period_col),
+        "business_line": context_values(line_col),
     })
 
     exceptions = []
