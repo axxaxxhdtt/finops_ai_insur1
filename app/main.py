@@ -93,7 +93,24 @@ with performance:
     st.subheader("Insurance performance indicators")
     ratio_cols = ["claims_ratio", "acquisition_ratio", "operating_expense_ratio", "expense_ratio", "combined_ratio", "underwriting_margin", "paid_to_incurred_ratio", "reserve_to_incurred_ratio", "premium_to_revenue_ratio"]
     choice = st.selectbox("Select KPI for trend analysis", ratio_cols, index=4)
-    trend = k.groupby("reporting_period", as_index=False)[choice].mean()
+    trend = k.groupby("reporting_period", as_index=False).agg(
+        revenue=("insurance_revenue_eur", "sum"),
+        claims=("claims_incurred_eur", "sum"),
+        paid=("claims_paid_eur", "sum"),
+        acquisition=("acquisition_costs_eur", "sum"),
+        opex=("operating_expenses_eur", "sum"),
+        reserves=("technical_reserves_eur", "sum"),
+        premiums=("premiums_eur", "sum"),
+    )
+    trend["claims_ratio"] = trend["claims"] / trend["revenue"]
+    trend["acquisition_ratio"] = trend["acquisition"] / trend["revenue"]
+    trend["operating_expense_ratio"] = trend["opex"] / trend["revenue"]
+    trend["expense_ratio"] = (trend["acquisition"] + trend["opex"]) / trend["revenue"]
+    trend["combined_ratio"] = (trend["claims"] + trend["acquisition"] + trend["opex"]) / trend["revenue"]
+    trend["underwriting_margin"] = (trend["revenue"] - trend["claims"] - trend["acquisition"] - trend["opex"]) / trend["revenue"]
+    trend["paid_to_incurred_ratio"] = trend["paid"] / trend["claims"]
+    trend["reserve_to_incurred_ratio"] = trend["reserves"] / trend["claims"]
+    trend["premium_to_revenue_ratio"] = trend["premiums"] / trend["revenue"]
     st.plotly_chart(px.line(trend, x="reporting_period", y=choice, markers=True, title=f"{choice.replace('_', ' ').title()} by reporting period"), use_container_width=True)
     line_view = k.groupby("business_line_name", as_index=False).agg(
         revenue_eur=("insurance_revenue_eur", "sum"),
@@ -121,8 +138,13 @@ with budget:
     st.plotly_chart(px.bar(budget_view.melt("entity_name", value_vars=["actual_revenue", "budget_revenue"], var_name="scenario", value_name="amount_eur"), x="entity_name", y="amount_eur", color="scenario", barmode="group"), use_container_width=True)
     st.dataframe(budget_view.style.format({c: "€{:,.0f}" for c in ["actual_revenue", "budget_revenue", "actual_claims", "budget_claims", "revenue_variance"]}).format({"revenue_variance_pct": "{:.1%}"}), use_container_width=True, hide_index=True)
     st.subheader("Revenue variance by entity and business line")
-    detail = k.groupby(["entity_name", "business_line_name"], as_index=False)[["revenue_variance", "revenue_variance_pct"]].mean()
-    st.dataframe(detail.style.format({"revenue_variance": "€{:,.0f}", "revenue_variance_pct": "{:.1%}"}), use_container_width=True, hide_index=True)
+    detail = k.groupby(["entity_name", "business_line_name"], as_index=False).agg(
+        actual_revenue=("insurance_revenue_eur", "sum"),
+        budget_revenue=("budget_revenue_eur", "sum"),
+    )
+    detail["revenue_variance"] = detail["actual_revenue"] - detail["budget_revenue"]
+    detail["revenue_variance_pct"] = detail["revenue_variance"] / detail["budget_revenue"].replace(0, float("nan"))
+    st.dataframe(detail.style.format({"actual_revenue": "€{:,.0f}", "budget_revenue": "€{:,.0f}", "revenue_variance": "€{:,.0f}", "revenue_variance_pct": "{:.1%}"}), use_container_width=True, hide_index=True)
 
 with controls:
     st.subheader("Automated finance controls")
