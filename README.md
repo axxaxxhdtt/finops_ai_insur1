@@ -72,3 +72,12 @@ FinOps AI is a prototype for educational and demonstration purposes. It does not
 ## Transaction-level data
 
 The relational sample includes `transactions.csv` with synthetic posting-level rows linked to `actuals.csv` through `actual_id` and to entity, reporting-period and business-line dimensions through foreign keys. Posting and document dates use `dd.mm.yyyy`. The Streamlit Transaction explorer supports posting-date and document-date ranges, financial measure and source-system filters, daily posting charts, debit/credit views and CSV export. These are illustrative subledger-style records, not a balanced statutory general ledger.
+
+
+## Daily reporting and temporal semantics
+
+The dashboard separates daily flows from point-in-time balances:
+- Daily actual flows (revenue, premiums, claims, acquisition costs and operating expenses) are aggregated from `transactions.csv` by posting date.
+- `daily_budget_phasing.csv` allocates monthly budgets evenly over calendar days. This is a clearly labelled illustrative estimate and must be replaced by an approved budget phasing curve for production use.
+- `balance_snapshots.csv` stores month-end technical-reserve balances. The dashboard selects the latest snapshot on or before the selected end date and never sums balances across dates.
+- Daily budget phasing reconciles to monthly budgets; transaction flow postings reconcile to monthly actuals. The daily dataset remains synthetic and is not a production ledger.
