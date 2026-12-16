@@ -91,15 +91,15 @@ st.markdown(
     .model-name { color: var(--text); font-weight: 600; font-size: .98rem; }
     .model-meta { color: var(--muted); font-size: .76rem; margin-top: 5px; }
     .model-key { color: var(--blue); font-size: .76rem; margin-top: 10px; }
-    .kpi-card {
+    [data-testid="stVerticalBlockBorderWrapper"] {
       background: linear-gradient(160deg, #142238 0%, #101b2d 100%);
       border: 1px solid #293d59; border-top: 2px solid rgba(76,154,255,.72);
       border-radius: 10px; padding: 13px 14px 10px; min-height: 222px;
       box-shadow: 0 5px 16px rgba(0,0,0,.16);
     }
-    .kpi-card [data-testid="stMetricLabel"] { font-size: .75rem; }
-    .kpi-card [data-testid="stMetricValue"] { font-size: 1.48rem !important; }
-    .kpi-card [data-testid="stPlotlyChart"] {
+    [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stMetricLabel"] { font-size: .75rem; }
+    [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stMetricValue"] { font-size: 1.48rem !important; }
+    [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stPlotlyChart"] {
       border: 0; box-shadow: none; background: transparent; padding: 0; margin: -3px 0 -2px;
     }
     .kpi-explanation { color: #a9bad0; font-size: .72rem; line-height: 1.35; min-height: 34px; margin-top: 1px; }
@@ -411,7 +411,6 @@ for offset in (0, 4):
             delta_text = f"{delta_pct:+.1f}% vs prev. window"
         with col:
             with st.container(border=True):
-                st.markdown('<div class="kpi-card">', unsafe_allow_html=True)
                 st.metric(title, display_value, delta=delta_text, delta_color="normal")
                 if metric in daily_series.columns and not daily_series.empty:
                     series = daily_series[metric].dropna()
@@ -435,7 +434,6 @@ for offset in (0, 4):
                             key=f"kpi_spark_{metric}",
                         )
                 st.markdown(f'<div class="kpi-explanation">{explanation}</div>', unsafe_allow_html=True)
-                st.markdown("</div>", unsafe_allow_html=True)
 
 overview, performance, budget, controls, transactions_tab, data_tab = st.tabs(
     ["Overview", "Performance", "Budget analysis", "Controls & closing", "Transaction explorer", "Data model"]
