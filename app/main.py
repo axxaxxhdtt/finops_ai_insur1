@@ -185,33 +185,51 @@ period_dim = period_dim.sort_values("period_start_date")
 min_date = min(period_dim["period_start_date"].min(), transaction_base["posting_date"].min()).date()
 max_date = max(period_dim["period_end_date"].max(), transaction_base["posting_date"].max()).date()
 st.sidebar.markdown("### Reporting dates")
-selected_range = st.sidebar.date_input(
-    "Exact date range",
-    value=(period_dim["period_start_date"].min().date(), period_dim["period_end_date"].max().date()),
-    min_value=min_date,
-    max_value=max_date,
-    format="DD/MM/YYYY",
-    key="global_date_range",
+date_level = st.sidebar.selectbox(
+    "Date range granularity", ["Day", "Month", "Year"], index=1,
+    help="Choose whether the reporting window is defined by exact dates, calendar months or calendar years. Charts use the same granularity automatically.",
+    key="global_date_level",
 )
-if isinstance(selected_range, (tuple, list)) and len(selected_range) == 2:
-    start_date, end_date = selected_range
-elif isinstance(selected_range, (tuple, list)) and len(selected_range) == 1:
-    start_date = end_date = selected_range[0]
+if date_level == "Day":
+    selected_range = st.sidebar.date_input(
+        "Exact date range",
+        value=(period_dim["period_start_date"].min().date(), period_dim["period_end_date"].max().date()),
+        min_value=min_date, max_value=max_date, format="DD/MM/YYYY", key="global_day_range",
+    )
+    if isinstance(selected_range, (tuple, list)) and len(selected_range) == 2:
+        start_date, end_date = selected_range
+    elif isinstance(selected_range, (tuple, list)) and len(selected_range) == 1:
+        start_date = end_date = selected_range[0]
+    else:
+        start_date = end_date = selected_range
+elif date_level == "Month":
+    period_dim["month_key"] = period_dim["period_start_date"].dt.strftime("%Y-%m")
+    month_keys = sorted(period_dim["month_key"].unique())
+    c_start, c_end = st.sidebar.columns(2)
+    start_month = c_start.selectbox("From month", month_keys, index=0, format_func=lambda x: pd.Timestamp(f"{x}-01").strftime("%b %Y"), key="global_start_month")
+    end_month = c_end.selectbox("To month", month_keys, index=len(month_keys)-1, format_func=lambda x: pd.Timestamp(f"{x}-01").strftime("%b %Y"), key="global_end_month")
+    if month_keys.index(start_month) > month_keys.index(end_month):
+        st.sidebar.error("The start month must be on or before the end month.")
+        st.stop()
+    start_date = pd.Timestamp(f"{start_month}-01").date()
+    end_date = (pd.Timestamp(f"{end_month}-01") + pd.offsets.MonthEnd(1)).date()
 else:
-    start_date = end_date = selected_range
+    year_values = sorted(period_dim["period_start_date"].dt.year.unique().tolist())
+    c_start, c_end = st.sidebar.columns(2)
+    start_year = c_start.selectbox("From year", year_values, index=0, key="global_start_year")
+    end_year = c_end.selectbox("To year", year_values, index=len(year_values)-1, key="global_end_year")
+    if start_year > end_year:
+        st.sidebar.error("The start year must be on or before the end year.")
+        st.stop()
+    start_date = pd.Timestamp(year=int(start_year), month=1, day=1).date()
+    end_date = pd.Timestamp(year=int(end_year), month=12, day=31).date()
 if start_date > end_date:
-    st.sidebar.error("The start date must be on or before the end date.")
+    st.sidebar.error("The start of the reporting window must be on or before its end.")
     st.stop()
-granularity = st.sidebar.selectbox(
-    "Time aggregation",
-    ["Day", "Month", "Year"],
-    index=1,
-    help="Controls the time grouping of transaction trends. Financial actuals are available at monthly grain.",
-)
-st.sidebar.caption("Daily actuals use dated postings; budgets remain monthly; reserves use month-end snapshots.")
+st.sidebar.caption("Daily actuals use dated postings; budgets remain monthly; reserves use month-end snapshots. Chart grouping follows the selected date granularity.")
 st.sidebar.caption("EUR consolidation uses the synthetic period FX table.")
 threshold = st.sidebar.slider(
-    "Variance control threshold", min_value=5, max_value=50, value=15, step=5, format="%d%%"
+    "Variance control threshold", min_value=5, max_value=50, value=15, step=5, format="%d%%", key="variance_threshold"
 ) / 100
 
 # Monthly fact records are selected when their reporting interval overlaps the exact date range.
@@ -287,21 +305,27 @@ def month_name(value):
 
 
 st.caption(
-    f"Daily reporting window: {start_date.strftime('%d.%m.%Y')} – {end_date.strftime('%d.%m.%Y')} · "
+    f"{date_level} reporting window: {start_date.strftime('%d.%m.%Y')} – {end_date.strftime('%d.%m.%Y')} · "
     f"{len(daily_tx):,} postings · {daily_tx.entity_name.nunique()} entities · "
     f"{daily_tx.business_line_name.nunique()} business lines"
 )
-st.caption("Headline flow KPIs use postings within the exact date range. No daily budget comparison is calculated because the source budget is monthly. Technical reserves use the latest available month-end snapshot on or before the end date.")
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("Insurance revenue", eur(totals["insurance_revenue"]))
-m2.metric("Claims ratio", pct(totals["claims_ratio"]))
-m3.metric("Combined ratio", pct(totals["combined_ratio"]))
-m4.metric("Underwriting result", eur(totals["underwriting_result"]), f"Margin {pct(totals['underwriting_margin'])}")
-m5, m6, m7, m8 = st.columns(4)
-m5.metric("Gross premiums", eur(totals["premiums"]))
-m6.metric("Claims paid / incurred", pct(totals["paid_to_incurred_ratio"]))
-m7.metric("Acquisition ratio", pct(totals["acquisition_ratio"]))
-m8.metric("Operating expense ratio", pct(totals["operating_expense_ratio"]))
+st.caption("The headline KPIs below are calculated from transaction postings inside the selected reporting window. Ratios are calculated from aggregated numerators and denominators, not by averaging row-level percentages. Budgets remain monthly; technical reserves use the latest month-end snapshot available on or before the selected end date.")
+kpi_cards = [
+    ("Insurance revenue", eur(totals["insurance_revenue"]), "Sum of posted insurance revenue within the selected dates."),
+    ("Claims ratio", pct(totals["claims_ratio"]), "Claims incurred ÷ insurance revenue. Indicates claims cost intensity."),
+    ("Combined ratio", pct(totals["combined_ratio"]), "(Claims incurred + acquisition costs + operating expenses) ÷ insurance revenue. Prototype management measure."),
+    ("Underwriting result", eur(totals["underwriting_result"]), "Insurance revenue less claims incurred, acquisition costs and operating expenses."),
+    ("Gross premiums", eur(totals["premiums"]), "Sum of posted gross premium movements in the selected window."),
+    ("Claims paid / incurred", pct(totals["paid_to_incurred_ratio"]), "Claims paid ÷ claims incurred. Cash settlement indicator, not a reserve adequacy measure."),
+    ("Acquisition ratio", pct(totals["acquisition_ratio"]), "Acquisition costs ÷ insurance revenue."),
+    ("Operating expense ratio", pct(totals["operating_expense_ratio"]), "Operating expenses ÷ insurance revenue."),
+]
+for offset in (0, 4):
+    cols = st.columns(4)
+    for col, card in zip(cols, kpi_cards[offset:offset+4]):
+        with col:
+            st.metric(card[0], card[1])
+            st.caption(card[2])
 
 overview, performance, budget, daily_performance, controls, transactions_tab, data_tab = st.tabs(
     ["Overview", "Performance", "Budget analysis", "Daily performance", "Controls & closing", "Transaction explorer", "Data model"]
@@ -312,6 +336,7 @@ with overview:
     with left:
         st.caption("Monthly view: each displayed month uses the complete monthly actuals for periods overlapping the global date window.")
         st.subheader("Revenue and underwriting result by reporting month")
+        st.caption("Monthly actuals for each selected reporting period. Each point is the sum of the month, not a daily run-rate.")
         trend = k.groupby(["period_end_date", "reporting_period"], as_index=False)[
             ["insurance_revenue_eur", "underwriting_result"]
         ].sum().sort_values("period_end_date")
@@ -325,11 +350,13 @@ with overview:
         st.plotly_chart(fig, use_container_width=True)
     with right:
         st.subheader("Revenue by business line")
+        st.caption("Contribution of each selected business line to total insurance revenue in the reporting window.")
         mix = k.groupby("business_line_name", as_index=False)["insurance_revenue_eur"].sum()
         fig = px.pie(mix, names="business_line_name", values="insurance_revenue_eur", hole=0.58)
         fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
         st.plotly_chart(fig, use_container_width=True)
     st.subheader("Performance by entity")
+    st.caption("Compares revenue by legal entity; bar colour represents underwriting result after claims and operating expenses.")
     entity_view = k.groupby("entity_name", as_index=False).agg(
         revenue_eur=("insurance_revenue_eur", "sum"),
         claims_eur=("claims_incurred_eur", "sum"),
@@ -345,7 +372,7 @@ with overview:
 
 with performance:
     st.subheader("Insurance performance indicators")
-    st.caption("Monthly reporting view. Exact date-range flow KPIs are shown in the Daily performance tab.")
+    st.caption("Ratios are calculated from aggregated monthly amounts for the reporting periods overlapping the selected window. Partial-month date selections do not prorate monthly facts.")
     ratio_cols = [
         "claims_ratio", "acquisition_ratio", "operating_expense_ratio", "expense_ratio",
         "combined_ratio", "underwriting_margin", "paid_to_incurred_ratio",
@@ -397,6 +424,7 @@ with performance:
 
 with budget:
     st.subheader("Monthly actual vs budget")
+    st.info("Budget comparisons always use complete monthly actual and budget records for each overlapping reporting period. If the selected window is a partial month, the monthly comparison is still a full-month comparison; it is not a daily or prorated variance.")
     st.caption("This view compares complete monthly actuals and monthly budgets for reporting months overlapping the selected date range. It does not prorate either side for partial-month selections.")
     budget_view = k.groupby("entity_name", as_index=False).agg(
         actual_revenue=("insurance_revenue_eur", "sum"),
@@ -411,6 +439,7 @@ with budget:
         x="entity_name", y="amount_eur", color="scenario", barmode="group",
     )
     fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
+    st.caption("The grouped bars compare full-month actual revenue with full-month budget revenue for each selected entity. The variance table below shows actual minus budget.")
     st.plotly_chart(fig, use_container_width=True)
     st.dataframe(
         budget_view.style.format({
@@ -440,25 +469,77 @@ with daily_performance:
         "insurance_revenue", "claims_incurred", "claims_paid",
         "acquisition_costs", "operating_expenses", "premiums",
     ])].copy()
-
-    def reporting_bucket(date_series):
-        dates = pd.to_datetime(date_series)
-        if granularity == "Day":
-            return dates.dt.strftime("%d.%m.%Y")
-        if granularity == "Month":
-            return dates.map(month_name)
-        return dates.dt.strftime("%Y")
-
-    daily_flow["time_bucket"] = reporting_bucket(daily_flow["posting_date"])
-    daily_series = daily_flow.pivot_table(
-        index="time_bucket", columns="financial_metric", values="amount_eur", aggfunc="sum", fill_value=0
-    ).reset_index()
-    if not daily_series.empty:
-        plot_cols = [c for c in ["insurance_revenue", "claims_incurred", "claims_paid"] if c in daily_series]
-        daily_long = daily_series.melt(id_vars="time_bucket", value_vars=plot_cols, var_name="measure", value_name="amount_eur")
-        fig = px.line(daily_long, x="time_bucket", y="amount_eur", color="measure", markers=True, title=f"Posted financial flows by {granularity.lower()}")
-        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
-        st.plotly_chart(fig, use_container_width=True)
+    if date_level == "Day":
+        daily_flow["bucket_date"] = daily_flow["posting_date"].dt.normalize()
+    elif date_level == "Month":
+        daily_flow["bucket_date"] = daily_flow["posting_date"].dt.to_period("M").dt.to_timestamp()
+    else:
+        daily_flow["bucket_date"] = daily_flow["posting_date"].dt.to_period("Y").dt.to_timestamp()
+    metric_order = ["insurance_revenue", "premiums", "claims_incurred", "claims_paid", "acquisition_costs", "operating_expenses"]
+    if not daily_flow.empty:
+        daily_series = daily_flow.pivot_table(
+            index="bucket_date", columns="financial_metric", values="amount_eur",
+            aggfunc="sum", fill_value=0,
+        ).reset_index().sort_values("bucket_date")
+        for metric in metric_order:
+            if metric not in daily_series:
+                daily_series[metric] = 0.0
+        daily_series["underwriting_result"] = (
+            daily_series["insurance_revenue"] - daily_series["claims_incurred"]
+            - daily_series["acquisition_costs"] - daily_series["operating_expenses"]
+        )
+        denominator = daily_series["insurance_revenue"].replace(0, float("nan"))
+        claims_denominator = daily_series["claims_incurred"].replace(0, float("nan"))
+        daily_series["claims_ratio"] = daily_series["claims_incurred"] / denominator
+        daily_series["combined_ratio"] = (
+            daily_series["claims_incurred"] + daily_series["acquisition_costs"]
+            + daily_series["operating_expenses"]
+        ) / denominator
+        daily_series["acquisition_ratio"] = daily_series["acquisition_costs"] / denominator
+        daily_series["operating_expense_ratio"] = daily_series["operating_expenses"] / denominator
+        daily_series["paid_to_incurred_ratio"] = daily_series["claims_paid"] / claims_denominator
+        if date_level == "Day":
+            daily_series["time_bucket"] = daily_series["bucket_date"].dt.strftime("%d.%m.%Y")
+        elif date_level == "Month":
+            daily_series["time_bucket"] = daily_series["bucket_date"].map(month_name)
+        else:
+            daily_series["time_bucket"] = daily_series["bucket_date"].dt.strftime("%Y")
+        st.subheader(f"KPI trends · grouped by {date_level.lower()}")
+        st.caption("Every chart uses the same date window and entity, region and business-line filters as the headline KPIs. Amounts are summed within each bucket; ratios are recalculated from bucket-level totals.")
+        chart_specs = [
+            ("insurance_revenue", "Insurance revenue", "EUR", "Sum of insurance revenue postings."),
+            ("claims_ratio", "Claims ratio", "percent", "Claims incurred divided by insurance revenue."),
+            ("combined_ratio", "Combined ratio", "percent", "Claims incurred plus acquisition and operating expenses, divided by revenue."),
+            ("underwriting_result", "Underwriting result", "EUR", "Revenue less claims incurred and underwriting expenses."),
+            ("premiums", "Gross premiums", "EUR", "Sum of gross premium postings."),
+            ("paid_to_incurred_ratio", "Claims paid / incurred", "percent", "Claims paid divided by claims incurred."),
+            ("acquisition_ratio", "Acquisition ratio", "percent", "Acquisition costs divided by insurance revenue."),
+            ("operating_expense_ratio", "Operating expense ratio", "percent", "Operating expenses divided by insurance revenue."),
+        ]
+        for row_idx in range(0, len(chart_specs), 2):
+            chart_cols = st.columns(2)
+            for col, spec in zip(chart_cols, chart_specs[row_idx:row_idx+2]):
+                metric, title, unit, explanation = spec
+                with col:
+                    st.markdown(f"**{title}**")
+                    st.caption(explanation)
+                    fig = px.line(daily_series, x="time_bucket", y=metric, markers=True)
+                    fig.update_traces(line={"width": 2.5}, marker={"size": 7})
+                    fig.update_layout(
+                        title=None, xaxis_title=None,
+                        yaxis_title="EUR" if unit == "EUR" else "%",
+                        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                        font_color="#dce7f7", margin={"l": 10, "r": 10, "t": 20, "b": 10},
+                    )
+                    if unit == "percent":
+                        fig.update_yaxes(tickformat=".1%")
+                    st.plotly_chart(fig, use_container_width=True, key=f"kpi_trend_{metric}")
+        st.subheader("Underlying flow totals")
+        st.caption("The table shows posted EUR amounts by the selected time bucket. It is a movement view, not a balance sheet.")
+        display_series = daily_series[["time_bucket"] + metric_order + ["underwriting_result"]].copy()
+        st.dataframe(display_series, use_container_width=True, hide_index=True)
+    else:
+        st.info("No dated financial postings exist in the selected reporting window.")
     st.info("Budget comparison is intentionally unavailable at daily granularity. The approved dataset contains monthly budget values only; compare budget in the Monthly actual vs budget tab at reporting-period level.")
     st.subheader("Balance sheet snapshot")
     st.caption("Technical reserves are a point-in-time balance. The dashboard shows the latest month-end snapshot available on or before the selected end date; snapshots are never summed across dates.")
@@ -475,18 +556,19 @@ with daily_performance:
 
 with controls:
     st.subheader("Automated finance controls")
+    st.caption("The threshold is applied to the absolute percentage variance against monthly budget: |actual − budget| ÷ |budget|. Changing the slider recalculates the exception set.")
     exceptions = detect_exceptions(filtered, threshold=threshold)
     c1, c2, c3 = st.columns(3)
     c1.metric("Detected exceptions", len(exceptions))
     c2.metric("High severity", int((exceptions["severity"] == "high").sum()) if not exceptions.empty else 0)
     c3.metric("Threshold", f"{threshold:.0%}")
     if exceptions.empty:
-        st.success("No exceptions under the selected threshold and filters.")
+        st.success(f"No budget variances exceed the current {threshold:.0%} threshold, and no negative-value controls were triggered.")
     else:
         severity_filter = st.multiselect("Severity", ["high", "medium"], default=["high", "medium"])
-        st.dataframe(exceptions[exceptions["severity"].isin(severity_filter)], use_container_width=True, hide_index=True)
+        st.dataframe(exceptions[exceptions["severity"].isin(severity_filter)].style.format({"amount_eur": "€{:,.0f}", "variance_pct": "{:.1%}", "threshold_pct": "{:.1%}", "actual_eur": "€{:,.0f}", "budget_eur": "€{:,.0f}"}), use_container_width=True, hide_index=True)
         st.download_button("Download exceptions CSV", exceptions.to_csv(index=False), "finops_ai_exceptions.csv", "text/csv")
-    st.caption("Controls run on monthly fact records for every reporting month overlapping the selected date range. For exact daily financial performance, use the Daily performance tab. Controls are read-only; no journal entries or source records are changed.")
+    st.caption("Controls run on complete monthly fact records for reporting periods overlapping the selected window. A partial-month selection therefore evaluates the complete month. Negative values are flagged independently of the variance threshold. Controls are read-only.")
 
 with transactions_tab:
     st.subheader("Transaction-level finance ledger")
