@@ -187,7 +187,7 @@ selected_range = st.sidebar.date_input(
     value=(period_dim["period_start_date"].min().date(), period_dim["period_end_date"].max().date()),
     min_value=min_date,
     max_value=max_date,
-    format="DD.MM.YYYY",
+    format="DD/MM/YYYY",
     key="global_date_range",
 )
 if isinstance(selected_range, (tuple, list)) and len(selected_range) == 2:
@@ -240,7 +240,9 @@ def pct(value):
 
 
 def month_name(value):
-    return pd.Timestamp(value).strftime("%B %Y").capitalize()
+    months_es = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+    stamp = pd.Timestamp(value)
+    return f"{months_es[stamp.month - 1]} {stamp.year}"
 
 
 st.caption(
@@ -418,14 +420,14 @@ with transactions_tab:
         with date_filters[0]:
             st.markdown("**Posting date**")
             posting_range = st.date_input(
-                "Posting date range", value=(max(min_post, start_date), min(max_post, end_date)),
-                min_value=min_post, max_value=max_post, format="DD.MM.YYYY", key="txn_post_range",
+                "Posting date range", value=(min_post, max_post),
+                min_value=min_post, max_value=max_post, format="DD/MM/YYYY", key="txn_post_range",
             )
         with date_filters[1]:
             st.markdown("**Document date**")
             document_range = st.date_input(
                 "Document date range", value=(min_doc, max_doc),
-                min_value=min_doc, max_value=max_doc, format="DD.MM.YYYY", key="txn_doc_range",
+                min_value=min_doc, max_value=max_doc, format="DD/MM/YYYY", key="txn_doc_range",
             )
         def unpack_range(value):
             if isinstance(value, (tuple, list)) and len(value) == 2:
@@ -463,7 +465,8 @@ with transactions_tab:
             if granularity == "Day":
                 tx_filtered["time_bucket"] = tx_filtered["posting_date"].dt.strftime("%d.%m.%Y")
             elif granularity == "Month":
-                tx_filtered["time_bucket"] = tx_filtered["posting_date"].dt.strftime("%B %Y").str.capitalize()
+                months_es = {1: "enero", 2: "febrero", 3: "marzo", 4: "abril", 5: "mayo", 6: "junio", 7: "julio", 8: "agosto", 9: "septiembre", 10: "octubre", 11: "noviembre", 12: "diciembre"}
+                tx_filtered["time_bucket"] = tx_filtered["posting_date"].dt.month.map(months_es) + " " + tx_filtered["posting_date"].dt.year.astype(str)
             else:
                 tx_filtered["time_bucket"] = tx_filtered["posting_date"].dt.strftime("%Y")
             daily = tx_filtered.groupby("time_bucket", as_index=False)["amount_eur"].sum()
