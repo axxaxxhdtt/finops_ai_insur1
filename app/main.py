@@ -410,6 +410,7 @@ with transactions_tab:
         & transaction_base["region"].isin(regions)
         & transaction_base["business_line_name"].isin(lines)
         & transaction_base["period_id"].isin(selected_periods)
+        & transaction_base["posting_date"].dt.date.between(start_date, end_date)
     ].copy()
     if tx_filtered.empty:
         st.info("No transactions match the global filters.")
