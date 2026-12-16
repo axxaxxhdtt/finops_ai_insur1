@@ -16,5 +16,5 @@ def validate_finance_data(df: pd.DataFrame) -> list[dict[str,str]]:
         n=pd.to_numeric(df[c],errors="coerce")
         if (n.isna() & df[c].notna()).any(): issues.append({"severity":"high","code":"NON_NUMERIC","message":f"Non-numeric values in {c}"})
         if n.isna().any(): issues.append({"severity":"medium","code":"MISSING_VALUE","message":f"Missing numeric values in {c}"})
-    if (~df.reporting_period.astype(str).str.match(r"^\\d{4}-(0[1-9]|1[0-2])$")).any(): issues.append({"severity":"high","code":"INVALID_PERIOD","message":"Periods must use YYYY-MM"})
+    if (~df.reporting_period.astype(str).str.match(r"^\d{4}-(0[1-9]|1[0-2])$")).any(): issues.append({"severity":"high","code":"INVALID_PERIOD","message":"Periods must use YYYY-MM"})
     return issues
