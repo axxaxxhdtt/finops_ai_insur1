@@ -307,7 +307,7 @@ reporting_summary = (
 # The reporting-window summary is intentionally shown only in the sidebar.
 st.sidebar.markdown("### Reporting window summary")
 st.sidebar.info(reporting_summary)
-st.caption("Headline KPIs use transaction postings inside the selected window. Variation compares against the immediately preceding window of equal duration; N/A means no historical baseline is available. Ratios are calculated from aggregated numerators and denominators, not by averaging row-level percentages. Budgets remain monthly; technical reserves use the latest month-end snapshot available on or before the selected end date.")
+st.caption("KPI trends and percentage changes are calculated only within the selected reporting window: daily for Day, monthly for Month, and yearly for multi-year selections (a single selected year is shown by month). The percentage compares the first and last visible time buckets. Ratios are recalculated from each bucket’s aggregated numerators and denominators. Budgets remain monthly; technical reserves use the latest month-end snapshot available on or before the selected end date.")
 
 def calculate_headline_values(tx):
     amounts = {
@@ -331,32 +331,27 @@ def calculate_headline_values(tx):
         "operating_expense_ratio": amounts["operating_expenses"] / rev if rev else None,
     }
 
-# Compare with the immediately preceding window of identical duration and portfolio scope.
-window_days = (end_date - start_date).days + 1
-previous_start = start_date - pd.Timedelta(days=window_days)
-previous_end = start_date - pd.Timedelta(days=1)
-previous_tx = transaction_base[
-    transaction_base["entity_name"].isin(entities)
-    & transaction_base["region"].isin(regions)
-    & transaction_base["business_line_name"].isin(lines)
-    & transaction_base["posting_date"].dt.date.between(previous_start, previous_end)
-].copy()
-previous_values = calculate_headline_values(previous_tx)
-current_values = calculate_headline_values(daily_tx)
-
-# Prepare the shared time series once; each KPI card receives its own compact sparkline.
+# Build time buckets strictly inside the selected reporting window.
+# Day = daily postings; Month = calendar months; Year = calendar years when
+# multiple years are selected, or monthly detail when a single year is selected.
 daily_flow = daily_tx.loc[daily_tx["financial_metric"].isin([
     "insurance_revenue", "claims_incurred", "claims_paid",
     "acquisition_costs", "operating_expenses", "premiums",
 ])].copy()
 if date_level == "Day":
     daily_flow["bucket_date"] = daily_flow["posting_date"].dt.normalize()
-elif date_level == "Month":
-    daily_flow["bucket_date"] = daily_flow["posting_date"].dt.to_period("M").dt.to_timestamp()
-else:
+    bucket_label = "day"
+elif date_level == "Year" and start_date.year != end_date.year:
     daily_flow["bucket_date"] = daily_flow["posting_date"].dt.to_period("Y").dt.to_timestamp()
+    bucket_label = "year"
+else:
+    daily_flow["bucket_date"] = daily_flow["posting_date"].dt.to_period("M").dt.to_timestamp()
+    bucket_label = "month"
 
-metric_order = ["insurance_revenue", "premiums", "claims_incurred", "claims_paid", "acquisition_costs", "operating_expenses"]
+metric_order = [
+    "insurance_revenue", "premiums", "claims_incurred", "claims_paid",
+    "acquisition_costs", "operating_expenses",
+]
 if not daily_flow.empty:
     daily_series = (
         daily_flow.pivot_table(
@@ -406,45 +401,69 @@ for offset in (0, 4):
         previous = previous_values.get(metric)
         if previous_tx.empty:
             delta_text = "N/A · no prior data"
-        elif current is None or previous is None or pd.isna(current) or pd.isna(previous) or previous == 0:
-            delta_text = "N/A · no comparable base"
+        elif current is Nfor offset in (0, 4):
+    cols = st.columns(4, gap="small")
+    for col, card in zip(cols, kpi_cards[offset:offset + 4]):
+        metric, title, display_value, explanation, unit = card
+        series = (
+            daily_series[metric].dropna()
+            if metric in daily_series.columns and not daily_series.empty
+            else pd.Series(dtype=float)
+        )
+        if len(series) >= 2:
+            first_value = float(series.iloc[0])
+            last_value = float(series.iloc[-1])
+            if first_value == 0:
+                delta_text = "New · first bucket is zero" if last_value != 0 else "0.0%"
+            else:
+                delta_pct = ((last_value - first_value) / abs(first_value)) * 100
+                delta_text = f"{delta_pct:+.1f}% vs first {bucket_label}"
         else:
-            delta_pct = ((current - previous) / abs(previous)) * 100
-            delta_text = f"{delta_pct:+.1f}% vs prev. window"
+            delta_text = "N/A · one time bucket"
+
+        # Higher claims/expense ratios are adverse, so their colour direction is inverted.
+        delta_direction = (
+            "inverse"
+            if metric in {"claims_ratio", "combined_ratio", "acquisition_ratio", "operating_expense_ratio"}
+            else "normal"
+        )
         with col:
             with st.container(border=True):
-                st.metric(title, display_value, delta=delta_text, delta_color="normal")
-                if metric in daily_series.columns and not daily_series.empty:
-                    series = daily_series[metric].dropna()
-                    if not series.empty:
-                        spark = go.Figure()
-                        spark.add_trace(go.Scatter(
-                            x=list(range(len(series))), y=series.tolist(), mode="lines",
-                            line=dict(color="#62aaff", width=2.2),
-                            fill="tozeroy", fillcolor="rgba(76,154,255,.12)",
-                            hovertemplate="%{y:,.2f}<extra></extra>",
-                        ))
-                        spark.update_layout(
-                            height=62, margin=dict(l=0, r=0, t=2, b=2),
-                            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                            showlegend=False, hovermode="x",
-                            xaxis=dict(visible=False, fixedrange=True),
-                            yaxis=dict(visible=False, fixedrange=True),
-                        )
-                        st.plotly_chart(
-                            spark, use_container_width=True, config={"displayModeBar": False},
-                            key=f"kpi_spark_{metric}",
-                        )
+                st.metric(
+                    title, display_value, delta=delta_text,
+                    delta_color=delta_direction,
+                )
+                if len(series) >= 1:
+                    x_values = daily_series.loc[series.index, "bucket_date"]
+                    y_values = series.astype(float).to_numpy()
+                    y_min = float(y_values.min())
+                    y_max = float(y_values.max())
+                    spread = y_max - y_min
+                    padding = max(spread * 0.22, abs(y_max) * 0.025, 0.01)
+                    spark = go.Figure()
+                    spark.add_trace(go.Scatter(
+                        x=x_values, y=y_values, mode="lines+markers",
+                        line=dict(color="#62aaff", width=2.4, shape="linear"),
+                        marker=dict(color="#8bc0ff", size=4),
+                        hovertemplate="%{x|%d %b %Y}<br>%{y:,.2f}<extra></extra>",
+                    ))
+                    spark.update_layout(
+                        height=72, margin=dict(l=0, r=0, t=5, b=4),
+                        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                        showlegend=False, hovermode="x",
+                        xaxis=dict(visible=False, fixedrange=True, type="date"),
+                        yaxis=dict(
+                            visible=False, fixedrange=True, autorange=False,
+                            range=[y_min - padding, y_max + padding],
+                        ),
+                    )
+                    st.plotly_chart(
+                        spark, use_container_width=True, config={"displayModeBar": False},
+                        key=f"kpi_spark_{metric}",
+                    )
                 st.markdown(f'<div class="kpi-explanation">{explanation}</div>', unsafe_allow_html=True)
 
-overview, performance, budget, controls, transactions_tab, data_tab = st.tabs(
-    ["Overview", "Performance", "Budget analysis", "Controls & closing", "Transaction explorer", "Data model"]
-)
-
-with overview:
-    left, right = st.columns(2)
-    with left:
-        st.caption("Monthly view: each displayed month uses the complete monthly actuals for periods overlapping the global date window.")
+date window.")
         st.subheader("Revenue and underwriting result by reporting month")
         st.caption("Monthly actuals for each selected reporting period. Each point is the sum of the month, not a daily run-rate.")
         trend = k.groupby(["period_end_date", "reporting_period"], as_index=False)[
