@@ -103,6 +103,16 @@ def validate_relational_data(tables: dict[str, pd.DataFrame]) -> list[dict[str, 
         phased = phased.reindex(monthly.index)
         if phased.isna().any().any() or not (phased.round(2) == monthly.round(2)).all().all():
             issues.append({"severity": "critical", "code": "BUDGET_PHASING_RECONCILIATION", "message": "Daily budget phasing does not reconcile to monthly budgets"})
+    if "balance_snapshots" in tables:
+        if tables["balance_snapshots"].duplicated("actual_id").any():
+            issues.append({"severity": "critical", "code": "SNAPSHOT_GRAIN", "message": "Expected one month-end balance snapshot per actuals record"})
+        if tables["balance_snapshots"]["amount_local"].isna().any():
+            issues.append({"severity": "critical", "code": "SNAPSHOT_AMOUNT", "message": "Balance snapshot amounts must be numeric"})
+        snapshot_amounts = tables["balance_snapshots"].set_index("actual_id")["amount_local"]
+        actual_reserves = tables["actuals"].set_index("actual_id")["technical_reserves"]
+        aligned_snapshots = snapshot_amounts.reindex(actual_reserves.index)
+        if aligned_snapshots.isna().any() or not (aligned_snapshots.round(2) == actual_reserves.round(2)).all():
+            issues.append({"severity": "critical", "code": "SNAPSHOT_RECONCILIATION", "message": "Balance snapshots do not reconcile to monthly technical reserves"})
     metric_to_actual = {
         "insurance_revenue": "insurance_revenue",
         "premiums": "premiums",
