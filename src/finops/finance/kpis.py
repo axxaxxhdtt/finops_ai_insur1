@@ -4,7 +4,13 @@ import pandas as pd
 
 def _col(df: pd.DataFrame, name: str) -> pd.Series:
     eur_name = f"{name}_eur"
-    return pd.to_numeric(df[eur_name] if eur_name in df.columns else df[name], errors="coerce")
+    if eur_name in df.columns:
+        source = df[eur_name]
+    elif name in df.columns:
+        source = df[name]
+    else:
+        source = pd.Series(np.nan, index=df.index)
+    return pd.to_numeric(source, errors="coerce")
 
 def calculate_kpis(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
