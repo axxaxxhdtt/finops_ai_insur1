@@ -26,81 +26,95 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# SAP Fiori-inspired Horizon visual system: light shell, clear hierarchy and restrained SAP blue.
+# Dark finance workspace with a restrained blue accent.
 st.markdown(
     """
     <style>
     :root {
-      --sap-blue: #0a6ed1; --sap-blue-dark: #085caf;
-      --sap-text: #223548; --sap-muted: #5b738b;
-      --sap-border: #d9e0e6; --sap-surface: #ffffff; --sap-background: #f5f6f7;
+      --bg: #0b1220; --surface: #111c2e; --surface-raised: #16243a;
+      --blue: #4c9aff; --blue-soft: rgba(76,154,255,.13);
+      --text: #e6edf7; --muted: #91a4bd; --border: #263750;
+      --green: #2ecc8a; --red: #ff6b75;
     }
-    html, body, [class*="css"] { font-family: "72", "Arial", sans-serif; color: var(--sap-text); }
-    .stApp { background: var(--sap-background); color: var(--sap-text); }
-    [data-testid="stHeader"] { background: #fff; border-bottom: 1px solid var(--sap-border); }
+    html, body, [class*="css"] { font-family: "72", "Arial", sans-serif; color: var(--text); }
+    .stApp { background: var(--bg); color: var(--text); }
+    [data-testid="stHeader"] { background: rgba(11,18,32,.96); border-bottom: 1px solid var(--border); }
     [data-testid="stToolbar"] { right: 1rem; }
-    [data-testid="stSidebar"] { background: #fff; border-right: 1px solid var(--sap-border); }
-    [data-testid="stSidebar"] > div:first-child { background: #fff; }
-    .block-container { padding-top: 1.5rem; padding-bottom: 2.5rem; max-width: 1680px; }
-    h1, h2, h3 { color: #1d2d3e !important; letter-spacing: -.015em; font-weight: 600 !important; }
-    p, label, [data-testid="stMarkdownContainer"] { color: var(--sap-text); }
-    [data-testid="stCaptionContainer"], .stCaption { color: var(--sap-muted) !important; }
+    [data-testid="stSidebar"] { background: #0e1929; border-right: 1px solid var(--border); }
+    [data-testid="stSidebar"] > div:first-child { background: #0e1929; }
+    .block-container { padding-top: 1.35rem; padding-bottom: 2.5rem; max-width: 1680px; }
+    h1, h2, h3 { color: var(--text) !important; letter-spacing: -.015em; font-weight: 600 !important; }
+    p, label, [data-testid="stMarkdownContainer"] { color: var(--text); }
+    [data-testid="stCaptionContainer"], .stCaption { color: var(--muted) !important; }
     [data-testid="stMetric"] {
-      background: #fff; border: 1px solid var(--sap-border); border-radius: 8px;
-      padding: 16px 18px; min-height: 108px; box-shadow: 0 1px 3px rgba(34,53,72,.08);
+      background: transparent; border: 0; padding: 0; min-height: 0;
     }
-    [data-testid="stMetricLabel"] { color: var(--sap-muted) !important; font-size: .82rem; }
-    [data-testid="stMetricValue"] { color: #1d2d3e !important; font-weight: 600; }
+    [data-testid="stMetricLabel"] { color: var(--muted) !important; font-size: .76rem; }
+    [data-testid="stMetricValue"] { color: var(--text) !important; font-size: 1.55rem !important; font-weight: 650; }
+    [data-testid="stMetricDelta"] { font-size: .76rem; }
     [data-testid="stTabs"] [role="tablist"] {
-      gap: 2px; background: #fff; padding: 0 8px;
-      border: 1px solid var(--sap-border); border-radius: 8px 8px 0 0;
+      gap: 3px; background: var(--surface); padding: 0 8px;
+      border: 1px solid var(--border); border-radius: 9px 9px 0 0;
     }
     [data-testid="stTabs"] button[role="tab"] {
-      color: #475e75; padding: 12px 16px; border-radius: 0; border-bottom: 3px solid transparent;
+      color: var(--muted); padding: 11px 15px; border-radius: 0; border-bottom: 2px solid transparent;
     }
     [data-testid="stTabs"] button[aria-selected="true"] {
-      color: var(--sap-blue); background: #fff; border-bottom: 3px solid var(--sap-blue); font-weight: 600;
+      color: var(--blue); background: var(--surface); border-bottom: 2px solid var(--blue); font-weight: 600;
     }
     [data-testid="stSelectbox"] > div > div, [data-testid="stMultiSelect"] > div > div,
     [data-testid="stDateInput"] > div > div, [data-testid="stTextInput"] > div > div {
-      background: #fff; border: 1px solid #89919a; border-radius: 6px; color: var(--sap-text);
+      background: var(--surface-raised); border: 1px solid #344964; border-radius: 6px; color: var(--text);
     }
+    [data-baseweb="select"] > div { background: var(--surface-raised); border-color: #344964; }
     [data-testid="stDataFrame"], [data-testid="stTable"] {
-      border: 1px solid var(--sap-border); border-radius: 8px; overflow: hidden; background: #fff;
+      border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface);
     }
     [data-testid="stPlotlyChart"] {
-      background: #fff; border: 1px solid var(--sap-border); border-radius: 8px;
-      padding: 8px 8px 0; box-shadow: 0 1px 3px rgba(34,53,72,.06);
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 7px 0; box-shadow: 0 2px 10px rgba(0,0,0,.12);
     }
     .hero {
-      padding: 22px 26px; border-radius: 8px; margin: 0 0 18px;
-      background: #fff; border: 1px solid var(--sap-border); border-left: 5px solid var(--sap-blue);
-      box-shadow: 0 1px 3px rgba(34,53,72,.07);
+      padding: 20px 24px; border-radius: 10px; margin: 0 0 16px;
+      background: linear-gradient(115deg, #14243b 0%, #101b2d 68%, #10243d 100%);
+      border: 1px solid var(--border); border-left: 4px solid var(--blue);
+      box-shadow: 0 4px 18px rgba(0,0,0,.18);
     }
-    .hero-kicker { color: var(--sap-blue); text-transform: uppercase; letter-spacing: .09em; font-size: .72rem; font-weight: 700; }
-    .hero-title { font-size: 2.25rem; font-weight: 600; color: #1d2d3e; margin: 4px 0; }
-    .hero-sub { color: var(--sap-muted); font-size: 1rem; }
-    .section-note { color: var(--sap-muted); font-size: .88rem; margin-top: -.25rem; }
+    .hero-kicker { color: var(--blue); text-transform: uppercase; letter-spacing: .09em; font-size: .70rem; font-weight: 700; }
+    .hero-title { font-size: 2.1rem; font-weight: 650; color: var(--text); margin: 4px 0; }
+    .hero-sub { color: var(--muted); font-size: .94rem; }
+    .section-note { color: var(--muted); font-size: .84rem; margin-top: -.25rem; }
     .model-card {
-      background: #fff; border: 1px solid var(--sap-border); border-radius: 8px;
-      padding: 16px 18px; min-height: 132px; box-shadow: 0 1px 3px rgba(34,53,72,.06);
+      background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
+      padding: 15px 17px; min-height: 132px; box-shadow: 0 2px 10px rgba(0,0,0,.12);
     }
-    .model-name { color: #1d2d3e; font-weight: 600; font-size: 1rem; }
-    .model-meta { color: var(--sap-muted); font-size: .78rem; margin-top: 5px; }
-    .model-key { color: var(--sap-blue); font-size: .78rem; margin-top: 10px; }
+    .model-name { color: var(--text); font-weight: 600; font-size: .98rem; }
+    .model-meta { color: var(--muted); font-size: .76rem; margin-top: 5px; }
+    .model-key { color: var(--blue); font-size: .76rem; margin-top: 10px; }
+    .kpi-card {
+      background: linear-gradient(160deg, #142238 0%, #101b2d 100%);
+      border: 1px solid #293d59; border-top: 2px solid rgba(76,154,255,.72);
+      border-radius: 10px; padding: 13px 14px 10px; min-height: 222px;
+      box-shadow: 0 5px 16px rgba(0,0,0,.16);
+    }
+    .kpi-card [data-testid="stMetricLabel"] { font-size: .75rem; }
+    .kpi-card [data-testid="stMetricValue"] { font-size: 1.48rem !important; }
+    .kpi-card [data-testid="stPlotlyChart"] {
+      border: 0; box-shadow: none; background: transparent; padding: 0; margin: -3px 0 -2px;
+    }
+    .kpi-explanation { color: #a9bad0; font-size: .72rem; line-height: 1.35; min-height: 34px; margin-top: 1px; }
     .stButton button, .stDownloadButton button {
-      border-radius: 6px; border: 1px solid var(--sap-blue); background: var(--sap-blue);
+      border-radius: 6px; border: 1px solid var(--blue); background: #1769bd;
       color: #fff; font-weight: 600;
     }
     .stButton button:hover, .stDownloadButton button:hover {
-      border-color: var(--sap-blue-dark); background: var(--sap-blue-dark); color: #fff;
+      border-color: #79b5ff; background: #247bd1; color: #fff;
     }
-    [data-testid="stAlert"] { border-radius: 6px; border: 1px solid var(--sap-border); }
-    [data-testid="stSidebar"] [data-testid="stAlert"] { background: #f5faff; }
-    [data-testid="stExpander"] { background: #fff; border: 1px solid var(--sap-border); border-radius: 8px; }
-    [data-testid="stMetricDelta"] { font-size: .78rem; }
+    [data-testid="stAlert"] { border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+    [data-testid="stSidebar"] [data-testid="stAlert"] { background: #13243a; }
+    [data-testid="stExpander"] { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
     div[data-testid="stVerticalBlock"] > div:has(> [data-testid="stHorizontalBlock"]) { min-width: 0; }
-    hr { border-color: var(--sap-border); }
+    hr { border-color: var(--border); }
     </style>
     """,
     unsafe_allow_html=True,
@@ -290,33 +304,47 @@ reporting_summary = (
     f"{daily_tx['entity_name'].nunique()} entities · "
     f"{daily_tx['business_line_name'].nunique()} business lines"
 )
-st.caption(reporting_summary)
+# The reporting-window summary is intentionally shown only in the sidebar.
 st.sidebar.markdown("### Reporting window summary")
 st.sidebar.info(reporting_summary)
 st.caption("Headline KPIs use transaction postings inside the selected window. Ratios are calculated from aggregated numerators and denominators, not by averaging row-level percentages. Budgets remain monthly; technical reserves use the latest month-end snapshot available on or before the selected end date.")
-kpi_cards = [
-    ("Insurance revenue", eur(totals["insurance_revenue"]), "Sum of posted insurance revenue within the selected dates."),
-    ("Claims ratio", pct(totals["claims_ratio"]), "Claims incurred ÷ insurance revenue. Indicates claims cost intensity."),
-    ("Combined ratio", pct(totals["combined_ratio"]), "(Claims incurred + acquisition costs + operating expenses) ÷ insurance revenue. Prototype management measure."),
-    ("Underwriting result", eur(totals["underwriting_result"]), "Insurance revenue less claims incurred, acquisition costs and operating expenses."),
-    ("Gross premiums", eur(totals["premiums"]), "Sum of posted gross premium movements in the selected window."),
-    ("Claims paid / incurred", pct(totals["paid_to_incurred_ratio"]), "Claims paid ÷ claims incurred. Cash settlement indicator, not a reserve adequacy measure."),
-    ("Acquisition ratio", pct(totals["acquisition_ratio"]), "Acquisition costs ÷ insurance revenue."),
-    ("Operating expense ratio", pct(totals["operating_expense_ratio"]), "Operating expenses ÷ insurance revenue."),
-]
-for offset in (0, 4):
-    cols = st.columns(4)
-    for col, card in zip(cols, kpi_cards[offset:offset+4]):
-        with col:
-            st.metric(card[0], card[1])
-            st.caption(card[2])
 
-# KPI trends are part of the main workspace, immediately below the headline cards.
-st.subheader(f"KPI trends · grouped by {date_level.lower()}")
-st.caption(
-    "All charts use the reporting window and portfolio filters shown on the left. "
-    "Amounts are summed within each bucket; ratios are recalculated from bucket-level totals."
-)
+def calculate_headline_values(tx):
+    amounts = {
+        metric: float(tx.loc[tx["financial_metric"] == metric, "amount_eur"].sum())
+        for metric in [
+            "insurance_revenue", "premiums", "claims_incurred", "claims_paid",
+            "acquisition_costs", "operating_expenses",
+        ]
+    }
+    rev = amounts["insurance_revenue"]
+    incurred = amounts["claims_incurred"]
+    total_expenses = amounts["acquisition_costs"] + amounts["operating_expenses"]
+    return {
+        "insurance_revenue": rev,
+        "claims_ratio": incurred / rev if rev else None,
+        "combined_ratio": (incurred + total_expenses) / rev if rev else None,
+        "underwriting_result": rev - incurred - total_expenses,
+        "premiums": amounts["premiums"],
+        "paid_to_incurred_ratio": amounts["claims_paid"] / incurred if incurred else None,
+        "acquisition_ratio": amounts["acquisition_costs"] / rev if rev else None,
+        "operating_expense_ratio": amounts["operating_expenses"] / rev if rev else None,
+    }
+
+# Compare with the immediately preceding window of identical duration and portfolio scope.
+window_days = (end_date - start_date).days + 1
+previous_start = start_date - pd.Timedelta(days=window_days)
+previous_end = start_date - pd.Timedelta(days=1)
+previous_tx = transaction_base[
+    transaction_base["entity_name"].isin(entities)
+    & transaction_base["region"].isin(regions)
+    & transaction_base["business_line_name"].isin(lines)
+    & transaction_base["posting_date"].dt.date.between(previous_start, previous_end)
+].copy()
+previous_values = calculate_headline_values(previous_tx)
+current_values = calculate_headline_values(daily_tx)
+
+# Prepare the shared time series once; each KPI card receives its own compact sparkline.
 daily_flow = daily_tx.loc[daily_tx["financial_metric"].isin([
     "insurance_revenue", "claims_incurred", "claims_paid",
     "acquisition_costs", "operating_expenses", "premiums",
@@ -353,47 +381,61 @@ if not daily_flow.empty:
     daily_series["acquisition_ratio"] = daily_series["acquisition_costs"] / revenue_denominator
     daily_series["operating_expense_ratio"] = daily_series["operating_expenses"] / revenue_denominator
     daily_series["paid_to_incurred_ratio"] = daily_series["claims_paid"] / claims_denominator
-    if date_level == "Day":
-        daily_series["time_bucket"] = daily_series["bucket_date"].dt.strftime("%d.%m.%Y")
-    elif date_level == "Month":
-        daily_series["time_bucket"] = daily_series["bucket_date"].map(month_name)
-    else:
-        daily_series["time_bucket"] = daily_series["bucket_date"].dt.strftime("%Y")
-
-    chart_specs = [
-        ("insurance_revenue", "Insurance revenue", "EUR", "Sum of posted insurance revenue."),
-        ("claims_ratio", "Claims ratio", "percent", "Claims incurred divided by insurance revenue."),
-        ("combined_ratio", "Combined ratio", "percent", "Claims incurred plus acquisition and operating expenses, divided by revenue."),
-        ("underwriting_result", "Underwriting result", "EUR", "Revenue less claims incurred and underwriting expenses."),
-        ("premiums", "Gross premiums", "EUR", "Sum of posted gross premium movements."),
-        ("paid_to_incurred_ratio", "Claims paid / incurred", "percent", "Claims paid divided by claims incurred."),
-        ("acquisition_ratio", "Acquisition ratio", "percent", "Acquisition costs divided by insurance revenue."),
-        ("operating_expense_ratio", "Operating expense ratio", "percent", "Operating expenses divided by insurance revenue."),
-    ]
-    for row_idx in range(0, len(chart_specs), 2):
-        chart_cols = st.columns(2)
-        for col, spec in zip(chart_cols, chart_specs[row_idx:row_idx + 2]):
-            metric, title, unit, explanation = spec
-            with col:
-                st.markdown(f"**{title}**")
-                st.caption(explanation)
-                fig = px.line(daily_series, x="time_bucket", y=metric, markers=True)
-                fig.update_traces(line={"width": 2.5}, marker={"size": 6})
-                fig.update_layout(
-                    title=None, xaxis_title=None, yaxis_title="EUR" if unit == "EUR" else "%",
-                    paper_bgcolor="white", plot_bgcolor="white", font_color="#354a5f",
-                    margin={"l": 10, "r": 10, "t": 16, "b": 10},
-                )
-                if unit == "percent":
-                    fig.update_yaxes(tickformat=".1%")
-                st.plotly_chart(fig, use_container_width=True, key=f"main_kpi_trend_{metric}")
-    with st.expander("View KPI trend data", expanded=False):
-        st.dataframe(
-            daily_series[["time_bucket"] + metric_order + ["underwriting_result"]].copy(),
-            use_container_width=True, hide_index=True,
-        )
 else:
-    st.info("No dated financial postings exist in the selected reporting window.")
+    daily_series = pd.DataFrame(columns=["bucket_date"] + metric_order + [
+        "underwriting_result", "claims_ratio", "combined_ratio",
+        "acquisition_ratio", "operating_expense_ratio", "paid_to_incurred_ratio",
+    ])
+
+kpi_cards = [
+    ("insurance_revenue", "Insurance revenue", eur(totals["insurance_revenue"]), "Sum of posted insurance revenue within the selected dates.", "EUR"),
+    ("claims_ratio", "Claims ratio", pct(totals["claims_ratio"]), "Claims incurred ÷ insurance revenue. Indicates claims cost intensity.", "percent"),
+    ("combined_ratio", "Combined ratio", pct(totals["combined_ratio"]), "(Claims + acquisition + operating expenses) ÷ insurance revenue. Prototype measure.", "percent"),
+    ("underwriting_result", "Underwriting result", eur(totals["underwriting_result"]), "Insurance revenue less claims incurred and underwriting expenses.", "EUR"),
+    ("premiums", "Gross premiums", eur(totals["premiums"]), "Sum of posted gross premium movements in the selected window.", "EUR"),
+    ("paid_to_incurred_ratio", "Claims paid / incurred", pct(totals["paid_to_incurred_ratio"]), "Claims paid ÷ claims incurred. Cash settlement indicator.", "percent"),
+    ("acquisition_ratio", "Acquisition ratio", pct(totals["acquisition_ratio"]), "Acquisition costs ÷ insurance revenue.", "percent"),
+    ("operating_expense_ratio", "Operating expense ratio", pct(totals["operating_expense_ratio"]), "Operating expenses ÷ insurance revenue.", "percent"),
+]
+
+for offset in (0, 4):
+    cols = st.columns(4, gap="small")
+    for col, card in zip(cols, kpi_cards[offset:offset + 4]):
+        metric, title, display_value, explanation, unit = card
+        current = current_values.get(metric)
+        previous = previous_values.get(metric)
+        if current is None or previous is None or pd.isna(current) or pd.isna(previous) or previous == 0:
+            delta_text = None
+        else:
+            delta_pct = ((current - previous) / abs(previous)) * 100
+            delta_text = f"{delta_pct:+.1f}% vs prev. window"
+        with col:
+            with st.container(border=True):
+                st.markdown('<div class="kpi-card">', unsafe_allow_html=True)
+                st.metric(title, display_value, delta=delta_text, delta_color="normal")
+                if metric in daily_series.columns and not daily_series.empty:
+                    series = daily_series[metric].dropna()
+                    if not series.empty:
+                        spark = go.Figure()
+                        spark.add_trace(go.Scatter(
+                            x=list(range(len(series))), y=series.tolist(), mode="lines",
+                            line=dict(color="#62aaff", width=2.2),
+                            fill="tozeroy", fillcolor="rgba(76,154,255,.12)",
+                            hovertemplate="%{y:,.2f}<extra></extra>",
+                        ))
+                        spark.update_layout(
+                            height=62, margin=dict(l=0, r=0, t=2, b=2),
+                            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                            showlegend=False, hovermode="x",
+                            xaxis=dict(visible=False, fixedrange=True),
+                            yaxis=dict(visible=False, fixedrange=True),
+                        )
+                        st.plotly_chart(
+                            spark, use_container_width=True, config={"displayModeBar": False},
+                            key=f"kpi_spark_{metric}",
+                        )
+                st.markdown(f'<div class="kpi-explanation">{explanation}</div>', unsafe_allow_html=True)
+                st.markdown("</div>", unsafe_allow_html=True)
 
 overview, performance, budget, controls, transactions_tab, data_tab = st.tabs(
     ["Overview", "Performance", "Budget analysis", "Controls & closing", "Transaction explorer", "Data model"]
@@ -414,14 +456,14 @@ with overview:
         )
         trend["period_label"] = trend["period_end_date"].map(month_name)
         fig = px.line(trend, x="period_label", y="amount_eur", color="metric", markers=True)
-        fig.update_layout(paper_bgcolor="white", plot_bgcolor="white", font_color="#354a5f")
+        fig.update_layout(paper_bgcolor="#111c2e", plot_bgcolor="#111c2e", font_color="#dce7f5")
         st.plotly_chart(fig, use_container_width=True)
     with right:
         st.subheader("Revenue by business line")
         st.caption("Contribution of each selected business line to total insurance revenue in the reporting window.")
         mix = k.groupby("business_line_name", as_index=False)["insurance_revenue_eur"].sum()
         fig = px.pie(mix, names="business_line_name", values="insurance_revenue_eur", hole=0.58)
-        fig.update_layout(paper_bgcolor="white", font_color="#354a5f")
+        fig.update_layout(paper_bgcolor="#111c2e", font_color="#dce7f5")
         st.plotly_chart(fig, use_container_width=True)
     st.subheader("Performance by entity")
     st.caption("Compares revenue by legal entity; bar colour represents underwriting result after claims and operating expenses.")
@@ -435,7 +477,7 @@ with overview:
         entity_view, x="entity_name", y="revenue_eur", color="underwriting_result_eur",
         title="Insurance revenue (EUR), coloured by underwriting result",
     )
-    fig.update_layout(paper_bgcolor="white", plot_bgcolor="white", font_color="#354a5f")
+    fig.update_layout(paper_bgcolor="#111c2e", plot_bgcolor="#111c2e", font_color="#dce7f5")
     st.plotly_chart(fig, use_container_width=True)
 
 with performance:
@@ -467,7 +509,7 @@ with performance:
     trend["premium_to_revenue_ratio"] = trend["premiums"] / trend["revenue"]
     trend["period_label"] = trend["period_end_date"].map(month_name)
     fig = px.line(trend, x="period_label", y=choice, markers=True, title=f"{choice.replace('_', ' ').title()} by reporting period")
-    fig.update_layout(paper_bgcolor="white", plot_bgcolor="white", font_color="#354a5f")
+    fig.update_layout(paper_bgcolor="#111c2e", plot_bgcolor="#111c2e", font_color="#dce7f5")
     st.plotly_chart(fig, use_container_width=True)
     line_view = k.groupby("business_line_name", as_index=False).agg(
         revenue_eur=("insurance_revenue_eur", "sum"),
@@ -480,7 +522,7 @@ with performance:
     ) / line_view["revenue_eur"]
     st.subheader("Combined ratio by business line")
     fig = px.bar(line_view, x="business_line_name", y="combined_ratio", text_auto=".1%")
-    fig.update_layout(paper_bgcolor="white", plot_bgcolor="white", font_color="#354a5f")
+    fig.update_layout(paper_bgcolor="#111c2e", plot_bgcolor="#111c2e", font_color="#dce7f5")
     st.plotly_chart(fig, use_container_width=True)
     st.subheader("Detailed KPI records")
     display_cols = [
@@ -515,7 +557,7 @@ with budget:
         budget_view.melt("entity_name", value_vars=["actual_revenue", "budget_revenue"], var_name="scenario", value_name="amount_eur"),
         x="entity_name", y="amount_eur", color="scenario", barmode="group",
     )
-    fig.update_layout(paper_bgcolor="white", plot_bgcolor="white", font_color="#354a5f")
+    fig.update_layout(paper_bgcolor="#111c2e", plot_bgcolor="#111c2e", font_color="#dce7f5")
     st.caption("The grouped bars compare full-month actual revenue with full-month budget revenue for each selected entity. The variance table below shows actual minus budget.")
     st.plotly_chart(fig, use_container_width=True)
     st.dataframe(
@@ -638,7 +680,7 @@ with transactions_tab:
                 tx_filtered["time_bucket"] = tx_filtered["posting_date"].dt.strftime("%Y")
             daily = tx_filtered.groupby("time_bucket", as_index=False)["amount_eur"].sum()
             fig = px.bar(daily, x="time_bucket", y="amount_eur", title=f"Gross postings by {date_level.lower()}")
-            fig.update_layout(paper_bgcolor="white", plot_bgcolor="white", font_color="#354a5f")
+            fig.update_layout(paper_bgcolor="#111c2e", plot_bgcolor="#111c2e", font_color="#dce7f5")
             st.plotly_chart(fig, use_container_width=True)
             metric_summary = tx_filtered.groupby("financial_metric", as_index=False).agg(
                 transaction_count=("transaction_id", "count"), amount_eur=("amount_eur", "sum")
@@ -713,7 +755,7 @@ with data_tab:
     )])
     relation_fig.update_layout(
         height=390, margin=dict(l=12, r=12, t=16, b=12),
-        paper_bgcolor="white", font=dict(color="#354a5f", size=12),
+        paper_bgcolor="#111c2e", plot_bgcolor="#111c2e", font=dict(color="#dce7f5", size=12),
     )
     st.plotly_chart(relation_fig, use_container_width=True)
     relation_rows = [
