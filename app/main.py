@@ -421,7 +421,7 @@ with overview:
         st.caption("Contribution of each selected business line to total insurance revenue in the reporting window.")
         mix = k.groupby("business_line_name", as_index=False)["insurance_revenue_eur"].sum()
         fig = px.pie(mix, names="business_line_name", values="insurance_revenue_eur", hole=0.58)
-        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#354a5f")
+        fig.update_layout(paper_bgcolor="white", font_color="#354a5f")
         st.plotly_chart(fig, use_container_width=True)
     st.subheader("Performance by entity")
     st.caption("Compares revenue by legal entity; bar colour represents underwriting result after claims and operating expenses.")
@@ -713,7 +713,7 @@ with data_tab:
     )])
     relation_fig.update_layout(
         height=390, margin=dict(l=12, r=12, t=16, b=12),
-        paper_bgcolor="rgba(0,0,0,0)", font=dict(color="#354a5f", size=12),
+        paper_bgcolor="white", font=dict(color="#354a5f", size=12),
     )
     st.plotly_chart(relation_fig, use_container_width=True)
     relation_rows = [
