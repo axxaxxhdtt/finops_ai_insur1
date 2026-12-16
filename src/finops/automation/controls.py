@@ -48,7 +48,7 @@ def detect_exceptions(df: pd.DataFrame, threshold: float = 0.15) -> pd.DataFrame
                 continue
             variance = actual - budget
             variance_pct = abs(variance) / abs(budget)
-            if variance_pct >= threshold:
+            if variance_pct + 1e-12 >= threshold:
                 rows.append({
                     **ctx, "control": control_name, "severity": "medium",
                     "field": actual_field, "actual_eur": actual,
