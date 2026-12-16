@@ -37,13 +37,15 @@ def load_tables(data_dir: str | Path) -> dict[str, pd.DataFrame]:
     tables = {name: pd.read_csv(root / filename, dtype=str) for name, filename in TABLES.items()}
     for name in ("actuals", "budgets", "fx_rates", "transactions", "daily_budget_phasing", "balance_snapshots"):
         for col in tables[name].columns:
-            if col not in ("actual_id", "budget_id", "fx_rate_id", "entity_id", "period_id", "business_line_id", "currency", "source", "transaction_id", "source_document_id", "actual_id", "posting_date", "document_date", "financial_metric", "gl_account", "account_description", "dr_cr", "source_system", "journal_status", "budget_day_id", "snapshot_id", "snapshot_date", "metric", "phasing_method", "source"):
+            if col not in ("actual_id", "budget_id", "fx_rate_id", "entity_id", "period_id", "business_line_id", "currency", "source", "transaction_id", "source_document_id", "actual_id", "posting_date", "document_date", "phasing_date", "financial_metric", "gl_account", "account_description", "dr_cr", "source_system", "journal_status", "budget_day_id", "snapshot_id", "snapshot_date", "metric", "phasing_method", "source"):
                 tables[name][col] = pd.to_numeric(tables[name][col], errors="coerce")
     return tables
 
 def validate_relational_data(tables: dict[str, pd.DataFrame]) -> list[dict[str, str]]:
     issues: list[dict[str, str]] = []
     for name, key_cols in PRIMARY_KEYS.items():
+        if name not in tables:
+            continue
         df = tables[name]
         if df[key_cols].isna().any().any() or df.duplicated(key_cols).any():
             issues.append({"severity": "critical", "code": "PRIMARY_KEY", "message": f"{name}: null or duplicate primary key"})
@@ -69,6 +71,8 @@ def validate_relational_data(tables: dict[str, pd.DataFrame]) -> list[dict[str, 
         ("balance_snapshots", "business_line_id", "business_lines", "business_line_id"),
     ]
     for child, child_col, parent, parent_col in relationships:
+        if child not in tables or parent not in tables:
+            continue
         invalid = ~tables[child][child_col].isin(tables[parent][parent_col])
         if invalid.any():
             issues.append({"severity": "critical", "code": "FOREIGN_KEY", "message": f"{child}.{child_col}: {int(invalid.sum())} orphan record(s), parent {parent}.{parent_col}"})
@@ -86,16 +90,19 @@ def validate_relational_data(tables: dict[str, pd.DataFrame]) -> list[dict[str, 
         except (ValueError, TypeError):
             issues.append({"severity": "critical", "code": "TRANSACTION_DATE", "message": f"transactions.{col} must use dd.mm.yyyy"})
     for date_table, date_col in [("daily_budget_phasing", "phasing_date"), ("balance_snapshots", "snapshot_date")]:
+        if date_table not in tables:
+            continue
         try:
             pd.to_datetime(tables[date_table][date_col], format="%d.%m.%Y", errors="raise")
         except (ValueError, TypeError):
             issues.append({"severity": "critical", "code": "DAILY_DATE", "message": f"{date_table}.{date_col} must use dd.mm.yyyy"})
-    budget_metrics = ["budget_revenue", "budget_premiums", "budget_claims", "budget_acquisition_costs", "budget_operating_expenses"]
-    phased = tables["daily_budget_phasing"].groupby("budget_id")[budget_metrics].sum()
-    monthly = tables["budgets"].set_index("budget_id")[budget_metrics]
-    phased = phased.reindex(monthly.index)
-    if phased.isna().any().any() or not (phased.round(2) == monthly.round(2)).all().all():
-        issues.append({"severity": "critical", "code": "BUDGET_PHASING_RECONCILIATION", "message": "Daily budget phasing does not reconcile to monthly budgets"})
+    if "daily_budget_phasing" in tables:
+        budget_metrics = ["budget_revenue", "budget_premiums", "budget_claims", "budget_acquisition_costs", "budget_operating_expenses"]
+        phased = tables["daily_budget_phasing"].groupby("budget_id")[budget_metrics].sum()
+        monthly = tables["budgets"].set_index("budget_id")[budget_metrics]
+        phased = phased.reindex(monthly.index)
+        if phased.isna().any().any() or not (phased.round(2) == monthly.round(2)).all().all():
+            issues.append({"severity": "critical", "code": "BUDGET_PHASING_RECONCILIATION", "message": "Daily budget phasing does not reconcile to monthly budgets"})
     metric_to_actual = {
         "insurance_revenue": "insurance_revenue",
         "premiums": "premiums",
@@ -179,7 +186,7 @@ def build_balance_snapshot_model(tables: dict[str, pd.DataFrame]) -> pd.DataFram
     """Enrich point-in-time balance snapshots; never sum balances across dates."""
     snapshots = tables["balance_snapshots"].copy()
     snapshots["snapshot_date"] = pd.to_datetime(snapshots["snapshot_date"], format="%d.%m.%Y", errors="raise")
-    snapshots = snapshots.merge(tables["entities"], on="entity_id", how="left", validate="many_to_one")
+    snapshots = snapshots.merge(tables["entities"].drop(columns=["currency"]), on="entity_id", how="left", validate="many_to_one")
     snapshots = snapshots.merge(tables["business_lines"], on="business_line_id", how="left", validate="many_to_one")
     snapshots = snapshots.merge(tables["periods"], on="period_id", how="left", validate="many_to_one")
     snapshots = snapshots.merge(tables["fx_rates"][["period_id", "currency", "rate_to_eur"]], on=["period_id", "currency"], how="left", validate="many_to_one")
