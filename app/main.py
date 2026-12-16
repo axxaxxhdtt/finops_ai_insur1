@@ -95,7 +95,11 @@ st.markdown(
     .stButton button:hover, .stDownloadButton button:hover {
       border-color: var(--sap-blue-dark); background: var(--sap-blue-dark); color: #fff;
     }
-    [data-testid="stAlert"] { border-radius: 6px; }
+    [data-testid="stAlert"] { border-radius: 6px; border: 1px solid var(--sap-border); }
+    [data-testid="stSidebar"] [data-testid="stAlert"] { background: #f5faff; }
+    [data-testid="stExpander"] { background: #fff; border: 1px solid var(--sap-border); border-radius: 8px; }
+    [data-testid="stMetricDelta"] { font-size: .78rem; }
+    div[data-testid="stVerticalBlock"] > div:has(> [data-testid="stHorizontalBlock"]) { min-width: 0; }
     hr { border-color: var(--sap-border); }
     </style>
     """,
@@ -410,7 +414,7 @@ with overview:
         )
         trend["period_label"] = trend["period_end_date"].map(month_name)
         fig = px.line(trend, x="period_label", y="amount_eur", color="metric", markers=True)
-        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#354a5f")
+        fig.update_layout(paper_bgcolor="white", plot_bgcolor="white", font_color="#354a5f")
         st.plotly_chart(fig, use_container_width=True)
     with right:
         st.subheader("Revenue by business line")
@@ -431,7 +435,7 @@ with overview:
         entity_view, x="entity_name", y="revenue_eur", color="underwriting_result_eur",
         title="Insurance revenue (EUR), coloured by underwriting result",
     )
-    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
+    fig.update_layout(paper_bgcolor="white", plot_bgcolor="white", font_color="#354a5f")
     st.plotly_chart(fig, use_container_width=True)
 
 with performance:
@@ -463,7 +467,7 @@ with performance:
     trend["premium_to_revenue_ratio"] = trend["premiums"] / trend["revenue"]
     trend["period_label"] = trend["period_end_date"].map(month_name)
     fig = px.line(trend, x="period_label", y=choice, markers=True, title=f"{choice.replace('_', ' ').title()} by reporting period")
-    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
+    fig.update_layout(paper_bgcolor="white", plot_bgcolor="white", font_color="#354a5f")
     st.plotly_chart(fig, use_container_width=True)
     line_view = k.groupby("business_line_name", as_index=False).agg(
         revenue_eur=("insurance_revenue_eur", "sum"),
@@ -476,7 +480,7 @@ with performance:
     ) / line_view["revenue_eur"]
     st.subheader("Combined ratio by business line")
     fig = px.bar(line_view, x="business_line_name", y="combined_ratio", text_auto=".1%")
-    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
+    fig.update_layout(paper_bgcolor="white", plot_bgcolor="white", font_color="#354a5f")
     st.plotly_chart(fig, use_container_width=True)
     st.subheader("Detailed KPI records")
     display_cols = [
@@ -511,7 +515,7 @@ with budget:
         budget_view.melt("entity_name", value_vars=["actual_revenue", "budget_revenue"], var_name="scenario", value_name="amount_eur"),
         x="entity_name", y="amount_eur", color="scenario", barmode="group",
     )
-    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
+    fig.update_layout(paper_bgcolor="white", plot_bgcolor="white", font_color="#354a5f")
     st.caption("The grouped bars compare full-month actual revenue with full-month budget revenue for each selected entity. The variance table below shows actual minus budget.")
     st.plotly_chart(fig, use_container_width=True)
     st.dataframe(
@@ -634,7 +638,7 @@ with transactions_tab:
                 tx_filtered["time_bucket"] = tx_filtered["posting_date"].dt.strftime("%Y")
             daily = tx_filtered.groupby("time_bucket", as_index=False)["amount_eur"].sum()
             fig = px.bar(daily, x="time_bucket", y="amount_eur", title=f"Gross postings by {date_level.lower()}")
-            fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
+            fig.update_layout(paper_bgcolor="white", plot_bgcolor="white", font_color="#354a5f")
             st.plotly_chart(fig, use_container_width=True)
             metric_summary = tx_filtered.groupby("financial_metric", as_index=False).agg(
                 transaction_count=("transaction_id", "count"), amount_eur=("amount_eur", "sum")
