@@ -328,7 +328,7 @@ for offset in (0, 4):
             st.caption(card[2])
 
 overview, performance, budget, daily_performance, controls, transactions_tab, data_tab = st.tabs(
-    ["Overview", "Performance", "Budget analysis", "Daily performance", "Controls & closing", "Transaction explorer", "Data model"]
+    ["Overview", "Performance", "Budget analysis", "KPI trends", "Controls & closing", "Transaction explorer", "Data model"]
 )
 
 with overview:
