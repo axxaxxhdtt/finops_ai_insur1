@@ -9,6 +9,7 @@ TABLES = {
     "actuals": "actuals.csv",
     "budgets": "budgets.csv",
     "fx_rates": "fx_rates.csv",
+    "transactions": "transactions.csv",
 }
 PRIMARY_KEYS = {
     "entities": ["entity_id"],
@@ -17,6 +18,7 @@ PRIMARY_KEYS = {
     "actuals": ["actual_id"],
     "budgets": ["budget_id"],
     "fx_rates": ["fx_rate_id"],
+    "transactions": ["transaction_id"],
 }
 FACT_KEY = ["entity_id", "period_id", "business_line_id"]
 NUMERIC_COLUMNS = [
@@ -29,9 +31,9 @@ NUMERIC_COLUMNS = [
 def load_tables(data_dir: str | Path) -> dict[str, pd.DataFrame]:
     root = Path(data_dir)
     tables = {name: pd.read_csv(root / filename, dtype=str) for name, filename in TABLES.items()}
-    for name in ("actuals", "budgets", "fx_rates"):
+    for name in ("actuals", "budgets", "fx_rates", "transactions"):
         for col in tables[name].columns:
-            if col not in ("actual_id", "budget_id", "fx_rate_id", "entity_id", "period_id", "business_line_id", "currency", "source"):
+            if col not in ("actual_id", "budget_id", "fx_rate_id", "entity_id", "period_id", "business_line_id", "currency", "source", "transaction_id", "source_document_id", "actual_id", "posting_date", "document_date", "financial_metric", "gl_account", "account_description", "dr_cr", "source_system", "journal_status"):
                 tables[name][col] = pd.to_numeric(tables[name][col], errors="coerce")
     return tables
 
@@ -49,11 +51,24 @@ def validate_relational_data(tables: dict[str, pd.DataFrame]) -> list[dict[str, 
         ("budgets", "period_id", "periods", "period_id"),
         ("budgets", "business_line_id", "business_lines", "business_line_id"),
         ("fx_rates", "period_id", "periods", "period_id"),
+        ("transactions", "entity_id", "entities", "entity_id"),
+        ("transactions", "period_id", "periods", "period_id"),
+        ("transactions", "business_line_id", "business_lines", "business_line_id"),
+        ("transactions", "actual_id", "actuals", "actual_id"),
     ]
     for child, child_col, parent, parent_col in relationships:
         invalid = ~tables[child][child_col].isin(tables[parent][parent_col])
         if invalid.any():
             issues.append({"severity": "critical", "code": "FOREIGN_KEY", "message": f"{child}.{child_col}: {int(invalid.sum())} orphan record(s), parent {parent}.{parent_col}"})
+    if tables["transactions"]["amount_local"].isna().any() or (tables["transactions"]["amount_local"] <= 0).any():
+        issues.append({"severity": "critical", "code": "TRANSACTION_AMOUNT", "message": "transactions.amount_local must be numeric and greater than zero"})
+    if not tables["transactions"]["dr_cr"].isin(["D", "C"]).all():
+        issues.append({"severity": "critical", "code": "TRANSACTION_SIGN", "message": "transactions.dr_cr must be D or C"})
+    for col in ("posting_date", "document_date"):
+        try:
+            pd.to_datetime(tables["transactions"][col], format="%d.%m.%Y", errors="raise")
+        except (ValueError, TypeError):
+            issues.append({"severity": "critical", "code": "TRANSACTION_DATE", "message": f"transactions.{col} must use dd.mm.yyyy"})
     for name in ("actuals", "budgets"):
         if tables[name].duplicated(FACT_KEY).any():
             issues.append({"severity": "critical", "code": "FACT_GRAIN", "message": f"{name}: duplicate entity-period-business line grain"})
@@ -87,3 +102,18 @@ def build_finance_model(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     model["reporting_period"] = model["period_end_date"].dt.strftime("%d.%m.%Y")
     model["reporting_period_label"] = model["period_start_date"].dt.strftime("%d.%m.%Y") + " – " + model["period_end_date"].dt.strftime("%d.%m.%Y")
     return model
+
+
+def build_transaction_model(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Enrich transaction-level postings with dimensions and EUR translation."""
+    tx = tables["transactions"].copy()
+    tx["posting_date"] = pd.to_datetime(tx["posting_date"], format="%d.%m.%Y", errors="raise")
+    tx["document_date"] = pd.to_datetime(tx["document_date"], format="%d.%m.%Y", errors="raise")
+    tx = tx.merge(tables["entities"], on="entity_id", how="left", validate="many_to_one")
+    tx = tx.merge(tables["business_lines"], on="business_line_id", how="left", validate="many_to_one")
+    tx = tx.merge(tables["periods"], on="period_id", how="left", validate="many_to_one")
+    tx = tx.merge(tables["fx_rates"][["period_id", "currency", "rate_to_eur"]], on=["period_id", "currency"], how="left", validate="many_to_one")
+    tx["amount_eur"] = tx["amount_local"] * tx["rate_to_eur"]
+    tx["signed_amount_local"] = tx["amount_local"].where(tx["dr_cr"] == "D", -tx["amount_local"])
+    tx["signed_amount_eur"] = tx["amount_eur"].where(tx["dr_cr"] == "D", -tx["amount_eur"])
+    return tx
