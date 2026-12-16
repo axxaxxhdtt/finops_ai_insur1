@@ -307,7 +307,7 @@ reporting_summary = (
 # The reporting-window summary is intentionally shown only in the sidebar.
 st.sidebar.markdown("### Reporting window summary")
 st.sidebar.info(reporting_summary)
-st.caption("Headline KPIs use transaction postings inside the selected window. Ratios are calculated from aggregated numerators and denominators, not by averaging row-level percentages. Budgets remain monthly; technical reserves use the latest month-end snapshot available on or before the selected end date.")
+st.caption("Headline KPIs use transaction postings inside the selected window. Variation compares against the immediately preceding window of equal duration; N/A means no historical baseline is available. Ratios are calculated from aggregated numerators and denominators, not by averaging row-level percentages. Budgets remain monthly; technical reserves use the latest month-end snapshot available on or before the selected end date.")
 
 def calculate_headline_values(tx):
     amounts = {
@@ -404,8 +404,10 @@ for offset in (0, 4):
         metric, title, display_value, explanation, unit = card
         current = current_values.get(metric)
         previous = previous_values.get(metric)
-        if current is None or previous is None or pd.isna(current) or pd.isna(previous) or previous == 0:
-            delta_text = None
+        if previous_tx.empty:
+            delta_text = "N/A · no prior data"
+        elif current is None or previous is None or pd.isna(current) or pd.isna(previous) or previous == 0:
+            delta_text = "N/A · no comparable base"
         else:
             delta_pct = ((current - previous) / abs(previous)) * 100
             delta_text = f"{delta_pct:+.1f}% vs prev. window"
