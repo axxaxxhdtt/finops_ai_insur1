@@ -160,7 +160,7 @@ def validate_relational_data(tables: dict[str, pd.DataFrame]) -> list[dict[str, 
     ).query("_merge == 'left_only'")
     if not transaction_fx.empty:
         issues.append({"severity": "critical", "code": "FX_COVERAGE", "message": f"transactions: {len(transaction_fx)} period-currency key(s) have no FX rate"})
-        metric_to_actual = {
+    metric_to_actual = {
         "insurance_revenue": "insurance_revenue",
         "premiums": "premiums",
         "claims_paid": "claims_paid",
