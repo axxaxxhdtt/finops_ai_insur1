@@ -11,9 +11,9 @@ FinOps AI is an AI-enabled finance operations prototype for insurance and reinsu
 - Three synthetic legal entities, four business lines and six monthly reporting periods.
 - Multi-currency actuals, budgets, transactions and balance snapshots consolidated to EUR using illustrative period-specific FX rates.
 - Interactive filters for entity, region, business line and reporting period.
-- KPI cards with definitions and individual date-filtered trend charts, overview and performance analysis, monthly budget analysis, daily actual flows, transaction explorer, controls and data-model dashboard tabs.
+- KPI cards with definitions and eight individual date-filtered trend charts directly beneath them; overview, performance, monthly budget analysis, transaction explorer, controls and data-model tabs.
 - Claims, expense and combined ratios, underwriting result/margin, claims paid-to-incurred, reserve-to-incurred, premium-to-revenue and budget variances.
-- Configurable variance-control threshold and CSV downloads.
+- Negative-value finance controls and CSV downloads. Actual-versus-budget variances are analysed in the dedicated budget view.
 
 ## Quick start
 Requires Python 3.11+.
