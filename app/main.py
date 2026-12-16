@@ -324,6 +324,7 @@ overview, performance, budget, daily_performance, controls, transactions_tab, da
 with overview:
     left, right = st.columns(2)
     with left:
+        st.caption("Monthly view: each displayed month uses the complete monthly actuals for periods overlapping the global date window.")
         st.subheader("Revenue and underwriting result by reporting month")
         trend = k.groupby(["period_end_date", "reporting_period"], as_index=False)[
             ["insurance_revenue_eur", "underwriting_result"]
@@ -358,6 +359,7 @@ with overview:
 
 with performance:
     st.subheader("Insurance performance indicators")
+    st.caption("Monthly reporting view. Exact date-range flow KPIs are shown in the Daily performance tab.")
     ratio_cols = [
         "claims_ratio", "acquisition_ratio", "operating_expense_ratio", "expense_ratio",
         "combined_ratio", "underwriting_margin", "paid_to_incurred_ratio",
@@ -408,7 +410,8 @@ with performance:
     st.dataframe(k[display_cols].round(4), use_container_width=True, hide_index=True)
 
 with budget:
-    st.subheader("Actual vs budget")
+    st.subheader("Monthly actual vs budget")
+    st.caption("This view compares complete monthly actuals and budgets for selected reporting months. For a partial date range, use Daily performance for dated actual postings and phased daily budget estimates.")
     budget_view = k.groupby("entity_name", as_index=False).agg(
         actual_revenue=("insurance_revenue_eur", "sum"),
         budget_revenue=("budget_revenue_eur", "sum"),
