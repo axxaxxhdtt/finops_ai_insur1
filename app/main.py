@@ -304,40 +304,22 @@ reporting_summary = (
     f"{daily_tx['entity_name'].nunique()} entities · "
     f"{daily_tx['business_line_name'].nunique()} business lines"
 )
-# The reporting-window summary is intentionally shown only in the sidebar.
 st.sidebar.markdown("### Reporting window summary")
 st.sidebar.info(reporting_summary)
-st.caption("KPI trends and percentage changes are calculated only within the selected reporting window: daily for Day, monthly for Month, and yearly for multi-year selections (a single selected year is shown by month). The percentage compares the first and last visible time buckets. Ratios are recalculated from each bucket’s aggregated numerators and denominators. Budgets remain monthly; technical reserves use the latest month-end snapshot available on or before the selected end date.")
+st.caption(
+    "KPI values cover the selected reporting window. Change indicators compare the first "
+    "and last time bucket inside that same window; ratio KPIs are shown in percentage points. "
+    "Sparklines follow the selected date granularity."
+)
 
-def calculate_headline_values(tx):
-    amounts = {
-        metric: float(tx.loc[tx["financial_metric"] == metric, "amount_eur"].sum())
-        for metric in [
-            "insurance_revenue", "premiums", "claims_incurred", "claims_paid",
-            "acquisition_costs", "operating_expenses",
-        ]
-    }
-    rev = amounts["insurance_revenue"]
-    incurred = amounts["claims_incurred"]
-    total_expenses = amounts["acquisition_costs"] + amounts["operating_expenses"]
-    return {
-        "insurance_revenue": rev,
-        "claims_ratio": incurred / rev if rev else None,
-        "combined_ratio": (incurred + total_expenses) / rev if rev else None,
-        "underwriting_result": rev - incurred - total_expenses,
-        "premiums": amounts["premiums"],
-        "paid_to_incurred_ratio": amounts["claims_paid"] / incurred if incurred else None,
-        "acquisition_ratio": amounts["acquisition_costs"] / rev if rev else None,
-        "operating_expense_ratio": amounts["operating_expenses"] / rev if rev else None,
-    }
-
-# Build time buckets strictly inside the selected reporting window.
+# Build one consistent time series from the exact posting-level date selection.
 # Day = daily postings; Month = calendar months; Year = calendar years when
-# multiple years are selected, or monthly detail when a single year is selected.
-daily_flow = daily_tx.loc[daily_tx["financial_metric"].isin([
-    "insurance_revenue", "claims_incurred", "claims_paid",
-    "acquisition_costs", "operating_expenses", "premiums",
-])].copy()
+# multiple years are selected, or monthly detail when only one year is selected.
+flow_metrics = [
+    "insurance_revenue", "premiums", "claims_incurred", "claims_paid",
+    "acquisition_costs", "operating_expenses",
+]
+daily_flow = daily_tx.loc[daily_tx["financial_metric"].isin(flow_metrics)].copy()
 if date_level == "Day":
     daily_flow["bucket_date"] = daily_flow["posting_date"].dt.normalize()
     bucket_label = "day"
@@ -348,80 +330,76 @@ else:
     daily_flow["bucket_date"] = daily_flow["posting_date"].dt.to_period("M").dt.to_timestamp()
     bucket_label = "month"
 
-metric_order = [
-    "insurance_revenue", "premiums", "claims_incurred", "claims_paid",
-    "acquisition_costs", "operating_expenses",
-]
 if not daily_flow.empty:
     daily_series = (
         daily_flow.pivot_table(
             index="bucket_date", columns="financial_metric", values="amount_eur",
             aggfunc="sum", fill_value=0,
         )
-        .reindex(columns=metric_order, fill_value=0)
+        .reindex(columns=flow_metrics, fill_value=0)
         .reset_index()
         .sort_values("bucket_date")
+        .reset_index(drop=True)
     )
+    revenue_base = daily_series["insurance_revenue"].where(daily_series["insurance_revenue"] != 0)
+    claims_base = daily_series["claims_incurred"].where(daily_series["claims_incurred"] != 0)
     daily_series["underwriting_result"] = (
         daily_series["insurance_revenue"] - daily_series["claims_incurred"]
         - daily_series["acquisition_costs"] - daily_series["operating_expenses"]
     )
-    revenue_denominator = daily_series["insurance_revenue"].where(daily_series["insurance_revenue"] != 0)
-    claims_denominator = daily_series["claims_incurred"].where(daily_series["claims_incurred"] != 0)
-    daily_series["claims_ratio"] = daily_series["claims_incurred"] / revenue_denominator
+    daily_series["claims_ratio"] = daily_series["claims_incurred"] / revenue_base
     daily_series["combined_ratio"] = (
         daily_series["claims_incurred"] + daily_series["acquisition_costs"]
         + daily_series["operating_expenses"]
-    ) / revenue_denominator
-    daily_series["acquisition_ratio"] = daily_series["acquisition_costs"] / revenue_denominator
-    daily_series["operating_expense_ratio"] = daily_series["operating_expenses"] / revenue_denominator
-    daily_series["paid_to_incurred_ratio"] = daily_series["claims_paid"] / claims_denominator
+    ) / revenue_base
+    daily_series["acquisition_ratio"] = daily_series["acquisition_costs"] / revenue_base
+    daily_series["operating_expense_ratio"] = daily_series["operating_expenses"] / revenue_base
+    daily_series["paid_to_incurred_ratio"] = daily_series["claims_paid"] / claims_base
 else:
-    daily_series = pd.DataFrame(columns=["bucket_date"] + metric_order + [
+    daily_series = pd.DataFrame(columns=["bucket_date"] + flow_metrics + [
         "underwriting_result", "claims_ratio", "combined_ratio",
         "acquisition_ratio", "operating_expense_ratio", "paid_to_incurred_ratio",
     ])
 
 kpi_cards = [
-    ("insurance_revenue", "Insurance revenue", eur(totals["insurance_revenue"]), "Sum of posted insurance revenue within the selected dates.", "EUR"),
-    ("claims_ratio", "Claims ratio", pct(totals["claims_ratio"]), "Claims incurred ÷ insurance revenue. Indicates claims cost intensity.", "percent"),
-    ("combined_ratio", "Combined ratio", pct(totals["combined_ratio"]), "(Claims + acquisition + operating expenses) ÷ insurance revenue. Prototype measure.", "percent"),
-    ("underwriting_result", "Underwriting result", eur(totals["underwriting_result"]), "Insurance revenue less claims incurred and underwriting expenses.", "EUR"),
-    ("premiums", "Gross premiums", eur(totals["premiums"]), "Sum of posted gross premium movements in the selected window.", "EUR"),
-    ("paid_to_incurred_ratio", "Claims paid / incurred", pct(totals["paid_to_incurred_ratio"]), "Claims paid ÷ claims incurred. Cash settlement indicator.", "percent"),
-    ("acquisition_ratio", "Acquisition ratio", pct(totals["acquisition_ratio"]), "Acquisition costs ÷ insurance revenue.", "percent"),
-    ("operating_expense_ratio", "Operating expense ratio", pct(totals["operating_expense_ratio"]), "Operating expenses ÷ insurance revenue.", "percent"),
+    ("insurance_revenue", "Insurance revenue", eur(totals["insurance_revenue"]), "Sum of posted insurance revenue within the selected dates.", "amount"),
+    ("claims_ratio", "Claims ratio", pct(totals["claims_ratio"]), "Claims incurred ÷ insurance revenue. Indicates claims cost intensity.", "ratio"),
+    ("combined_ratio", "Combined ratio", pct(totals["combined_ratio"]), "(Claims + acquisition + operating expenses) ÷ insurance revenue. Prototype measure.", "ratio"),
+    ("underwriting_result", "Underwriting result", eur(totals["underwriting_result"]), "Insurance revenue less claims incurred and underwriting expenses.", "amount"),
+    ("premiums", "Gross premiums", eur(totals["premiums"]), "Sum of posted gross premium movements in the selected window.", "amount"),
+    ("paid_to_incurred_ratio", "Claims paid / incurred", pct(totals["paid_to_incurred_ratio"]), "Claims paid ÷ claims incurred. Cash settlement indicator.", "ratio"),
+    ("acquisition_ratio", "Acquisition ratio", pct(totals["acquisition_ratio"]), "Acquisition costs ÷ insurance revenue.", "ratio"),
+    ("operating_expense_ratio", "Operating expense ratio", pct(totals["operating_expense_ratio"]), "Operating expenses ÷ insurance revenue.", "ratio"),
 ]
 
 for offset in (0, 4):
     cols = st.columns(4, gap="small")
     for col, card in zip(cols, kpi_cards[offset:offset + 4]):
-        metric, title, display_value, explanation, unit = card
-        current = current_values.get(metric)
-        previous = previous_values.get(metric)
-        if previous_tx.empty:
-            delta_text = "N/A · no prior data"
-        elif current is Nfor offset in (0, 4):
-    cols = st.columns(4, gap="small")
-    for col, card in zip(cols, kpi_cards[offset:offset + 4]):
-        metric, title, display_value, explanation, unit = card
+        metric, title, display_value, explanation, metric_type = card
         series = (
             daily_series[metric].dropna()
             if metric in daily_series.columns and not daily_series.empty
             else pd.Series(dtype=float)
         )
+
+        # Compare first and last buckets inside the selected window. Ratio movements
+        # are expressed as percentage points; monetary metrics as relative percent.
         if len(series) >= 2:
             first_value = float(series.iloc[0])
             last_value = float(series.iloc[-1])
-            if first_value == 0:
-                delta_text = "New · first bucket is zero" if last_value != 0 else "0.0%"
+            if metric_type == "ratio":
+                delta_value = (last_value - first_value) * 100
+                delta_text = f"{delta_value:+.1f} pp vs first {bucket_label}"
+            elif first_value == 0:
+                delta_text = "New vs first bucket" if last_value != 0 else "0.0%"
             else:
-                delta_pct = ((last_value - first_value) / abs(first_value)) * 100
-                delta_text = f"{delta_pct:+.1f}% vs first {bucket_label}"
-        else:
+                delta_value = ((last_value - first_value) / abs(first_value)) * 100
+                delta_text = f"{delta_value:+.1f}% vs first {bucket_label}"
+        elif len(series) == 1:
             delta_text = "N/A · one time bucket"
+        else:
+            delta_text = "N/A · no postings"
 
-        # Higher claims/expense ratios are adverse, so their colour direction is inverted.
         delta_direction = (
             "inverse"
             if metric in {"claims_ratio", "combined_ratio", "acquisition_ratio", "operating_expense_ratio"}
@@ -443,7 +421,7 @@ for offset in (0, 4):
                     spark = go.Figure()
                     spark.add_trace(go.Scatter(
                         x=x_values, y=y_values, mode="lines+markers",
-                        line=dict(color="#62aaff", width=2.4, shape="linear"),
+                        line=dict(color="#62aaff", width=2.4),
                         marker=dict(color="#8bc0ff", size=4),
                         hovertemplate="%{x|%d %b %Y}<br>%{y:,.2f}<extra></extra>",
                     ))
@@ -461,10 +439,16 @@ for offset in (0, 4):
                         spark, use_container_width=True, config={"displayModeBar": False},
                         key=f"kpi_spark_{metric}",
                     )
-                st.markdown(f'<div class="kpi-explanation">{explanation}</div>', unsafe_allow_html=True)
+                st.markdown(
+                    f'<div class="kpi-explanation">{explanation}</div>',
+                    unsafe_allow_html=True,
+                )
 
-date window.")
-        st.subheader("Revenue and underwriting result by reporting month")
+overview, performance, budget, controls, transactions_tab, data_tab = st.tabs(
+    ["Overview", "Performance", "Budget analysis", "Controls & closing", "Transaction explorer", "Data model"]
+)
+with overview:
+    st.subheader("Revenue and underwriting result by reporting month")
         st.caption("Monthly actuals for each selected reporting period. Each point is the sum of the month, not a daily run-rate.")
         trend = k.groupby(["period_end_date", "reporting_period"], as_index=False)[
             ["insurance_revenue_eur", "underwriting_result"]
