@@ -110,7 +110,6 @@ def validate_relational_data(tables: dict[str, pd.DataFrame]) -> list[dict[str, 
         "claims_incurred": "claims_incurred",
         "acquisition_costs": "acquisition_costs",
         "operating_expenses": "operating_expenses",
-        "technical_reserves": "technical_reserves",
     }
     for metric, actual_col in metric_to_actual.items():
         if actual_col in tables["actuals"].columns:
