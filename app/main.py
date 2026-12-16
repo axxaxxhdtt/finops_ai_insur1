@@ -7,7 +7,7 @@ sys.path.insert(0, str(ROOT / "src"))
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from finops.data.relational import load_tables, validate_relational_data, build_finance_model
+from finops.data.relational import load_tables, validate_relational_data, build_finance_model, build_transaction_model
 from finops.finance.kpis import calculate_kpis, aggregate_kpis
 from finops.automation.controls import detect_exceptions
 
@@ -24,6 +24,7 @@ try:
         st.dataframe(pd.DataFrame(issues), use_container_width=True, hide_index=True)
         st.stop()
     base = build_finance_model(tables)
+    transaction_base = build_transaction_model(tables)
 except Exception as exc:
     st.error(f"Unable to load relational finance model: {exc}")
     st.stop()
@@ -79,7 +80,7 @@ m6.metric("Claims paid / incurred", pct(totals["paid_to_incurred_ratio"]))
 m7.metric("Acquisition ratio", pct(totals["acquisition_ratio"]))
 m8.metric("Operating expense ratio", pct(totals["operating_expense_ratio"]))
 
-overview, performance, budget, controls, data_tab = st.tabs(["Overview", "Performance", "Budget analysis", "Controls & closing", "Data model"])
+overview, performance, budget, controls, transactions_tab, data_tab = st.tabs(["Overview", "Performance", "Budget analysis", "Controls & closing", "Transaction explorer", "Data model"])
 
 with overview:
     left, right = st.columns(2)
@@ -174,10 +175,76 @@ with controls:
         st.download_button("Download exceptions CSV", exceptions.to_csv(index=False), "finops_ai_exceptions.csv", "text/csv")
     st.caption("Controls are read-only. Exceptions require investigation and human approval; no journal entries or source records are changed.")
 
+
+with transactions_tab:
+    st.subheader("Transaction-level finance ledger")
+    st.caption("Synthetic posting-level data. Posting date drives the reporting period; document date is retained separately for audit and cut-off analysis.")
+    tx_filtered = transaction_base[
+        transaction_base["entity_name"].isin(entities)
+        & transaction_base["region"].isin(regions)
+        & transaction_base["business_line_name"].isin(lines)
+        & transaction_base["period_id"].isin(selected_periods)
+    ].copy()
+    if tx_filtered.empty:
+        st.info("No transactions match the global filters.")
+    else:
+        posting_dates = sorted(tx_filtered["posting_date"].dropna().unique())
+        document_dates = sorted(tx_filtered["document_date"].dropna().unique())
+        posting_labels = [pd.Timestamp(d).strftime("%d.%m.%Y") for d in posting_dates]
+        document_labels = [pd.Timestamp(d).strftime("%d.%m.%Y") for d in document_dates]
+        date_filters = st.columns(2)
+        with date_filters[0]:
+            posting_from_label = st.selectbox("Posting date from", posting_labels, index=0, key="txn_post_from")
+            posting_to_label = st.selectbox("Posting date to", posting_labels, index=len(posting_labels)-1, key="txn_post_to")
+        with date_filters[1]:
+            document_from_label = st.selectbox("Document date from", document_labels, index=0, key="txn_doc_from")
+            document_to_label = st.selectbox("Document date to", document_labels, index=len(document_labels)-1, key="txn_doc_to")
+        metric_options = ["All"] + sorted(tx_filtered["financial_metric"].unique().tolist())
+        source_options = ["All"] + sorted(tx_filtered["source_system"].unique().tolist())
+        filters = st.columns(2)
+        with filters[0]:
+            selected_metric = st.selectbox("Financial measure", metric_options, key="txn_metric")
+        with filters[1]:
+            selected_source = st.selectbox("Source system", source_options, key="txn_source")
+        posting_from = pd.to_datetime(posting_from_label, format="%d.%m.%Y")
+        posting_to = pd.to_datetime(posting_to_label, format="%d.%m.%Y")
+        document_from = pd.to_datetime(document_from_label, format="%d.%m.%Y")
+        document_to = pd.to_datetime(document_to_label, format="%d.%m.%Y")
+        if posting_from > posting_to or document_from > document_to:
+            st.error("The start date must be on or before the end date.")
+            st.stop()
+        tx_filtered = tx_filtered[
+            tx_filtered["posting_date"].between(posting_from, posting_to)
+            & tx_filtered["document_date"].between(document_from, document_to)
+        ]
+        if selected_metric != "All":
+            tx_filtered = tx_filtered[tx_filtered["financial_metric"] == selected_metric]
+        if selected_source != "All":
+            tx_filtered = tx_filtered[tx_filtered["source_system"] == selected_source]
+        t1, t2, t3 = st.columns(3)
+        t1.metric("Transactions", f"{len(tx_filtered):,}")
+        t2.metric("Gross transaction value", eur(tx_filtered["amount_eur"].sum()))
+        t3.metric("Net debit / credit", eur(tx_filtered["signed_amount_eur"].sum()))
+        if tx_filtered.empty:
+            st.info("No transactions match the selected detail filters.")
+        else:
+            daily = tx_filtered.groupby("posting_date", as_index=False)["amount_eur"].sum().sort_values("posting_date")
+            daily["posting_date_label"] = daily["posting_date"].dt.strftime("%d.%m.%Y")
+            st.plotly_chart(px.bar(daily, x="posting_date_label", y="amount_eur", title="Gross postings by posting date"), use_container_width=True)
+            metric_summary = tx_filtered.groupby("financial_metric", as_index=False).agg(transaction_count=("transaction_id", "count"), amount_eur=("amount_eur", "sum"))
+            st.dataframe(metric_summary, use_container_width=True, hide_index=True)
+            display_tx = tx_filtered.copy()
+            for date_col in ["posting_date", "document_date"]:
+                display_tx[date_col] = display_tx[date_col].dt.strftime("%d.%m.%Y")
+            columns = ["transaction_id", "source_document_id", "line_item", "posting_date", "document_date", "entity_name", "business_line_name", "period_id", "financial_metric", "gl_account", "account_description", "dr_cr", "amount_local", "currency", "amount_eur", "source_system", "journal_status"]
+            st.dataframe(display_tx[columns], use_container_width=True, hide_index=True)
+            st.download_button("Download transaction detail", display_tx[columns].to_csv(index=False), "finops_ai_transactions.csv", "text/csv")
+    st.caption("Amounts are positive gross line values; D/C indicates debit or credit. Signed amount is debit-positive and credit-negative. Illustrative subledger-style records, not a balanced general ledger.")
+
 with data_tab:
     st.subheader("Relational data model")
     st.markdown("**Primary and foreign keys**")
-    st.code("entities.entity_id (PK) ──< actuals.entity_id (FK)\nentities.entity_id (PK) ──< budgets.entity_id (FK)\nbusiness_lines.business_line_id (PK) ──< actuals.business_line_id (FK)\nreporting_periods.period_id (PK) ──< actuals.period_id (FK)\nreporting_periods.period_id (PK) ──< fx_rates.period_id (FK)\nactuals + budgets: entity_id + period_id + business_line_id (unique grain)\nfx_rates: period_id + currency (unique grain)")
+    st.code("entities.entity_id (PK) ──< actuals.entity_id (FK)\nentities.entity_id (PK) ──< budgets.entity_id (FK)\nbusiness_lines.business_line_id (PK) ──< actuals.business_line_id (FK)\nreporting_periods.period_id (PK) ──< actuals.period_id (FK)\nreporting_periods.period_id (PK) ──< fx_rates.period_id (FK)\nactuals.actual_id (PK) ──< transactions.actual_id (FK)\nentities / periods / business_lines ──< transactions\nactuals + budgets: entity_id + period_id + business_line_id (unique grain)\nfx_rates: period_id + currency (unique grain)")
     counts = pd.DataFrame([{"table": name, "records": len(frame)} for name, frame in tables.items()])
     st.dataframe(counts, use_container_width=True, hide_index=True)
     st.subheader("Filtered fact data (EUR translated)")
