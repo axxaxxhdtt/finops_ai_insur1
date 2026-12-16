@@ -417,7 +417,7 @@ with overview:
         st.caption("Contribution of each selected business line to total insurance revenue in the reporting window.")
         mix = k.groupby("business_line_name", as_index=False)["insurance_revenue_eur"].sum()
         fig = px.pie(mix, names="business_line_name", values="insurance_revenue_eur", hole=0.58)
-        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
+        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#354a5f")
         st.plotly_chart(fig, use_container_width=True)
     st.subheader("Performance by entity")
     st.caption("Compares revenue by legal entity; bar colour represents underwriting result after claims and operating expenses.")
@@ -541,7 +541,7 @@ with controls:
     st.caption(
         "Read-only controls flag negative financial values for review. "
         "Actual-versus-budget variances remain available in the Budget analysis tab; "
-        "there is no configurable variance threshold."
+        "The control set is limited to negative-value checks."
     )
     exceptions = detect_exceptions(filtered)
     c1, c2 = st.columns(2)
