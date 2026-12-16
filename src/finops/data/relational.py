@@ -60,6 +60,10 @@ def validate_relational_data(tables: dict[str, pd.DataFrame]) -> list[dict[str, 
         invalid = ~tables[child][child_col].isin(tables[parent][parent_col])
         if invalid.any():
             issues.append({"severity": "critical", "code": "FOREIGN_KEY", "message": f"{child}.{child_col}: {int(invalid.sum())} orphan record(s), parent {parent}.{parent_col}"})
+    entity_currency = tables["entities"].set_index("entity_id")["currency"]
+    expected_currency = tables["transactions"]["entity_id"].map(entity_currency)
+    if (expected_currency != tables["transactions"]["currency"]).any():
+        issues.append({"severity": "critical", "code": "TRANSACTION_CURRENCY", "message": "Transaction currency does not match the entity functional currency"})
     if tables["transactions"]["amount_local"].isna().any() or (tables["transactions"]["amount_local"] <= 0).any():
         issues.append({"severity": "critical", "code": "TRANSACTION_AMOUNT", "message": "transactions.amount_local must be numeric and greater than zero"})
     if not tables["transactions"]["dr_cr"].isin(["D", "C"]).all():
@@ -109,7 +113,7 @@ def build_transaction_model(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     tx = tables["transactions"].copy()
     tx["posting_date"] = pd.to_datetime(tx["posting_date"], format="%d.%m.%Y", errors="raise")
     tx["document_date"] = pd.to_datetime(tx["document_date"], format="%d.%m.%Y", errors="raise")
-    tx = tx.merge(tables["entities"], on="entity_id", how="left", validate="many_to_one")
+    tx = tx.merge(tables["entities"].drop(columns=["currency"]), on="entity_id", how="left", validate="many_to_one")
     tx = tx.merge(tables["business_lines"], on="business_line_id", how="left", validate="many_to_one")
     tx = tx.merge(tables["periods"], on="period_id", how="left", validate="many_to_one")
     tx = tx.merge(tables["fx_rates"][["period_id", "currency", "rate_to_eur"]], on=["period_id", "currency"], how="left", validate="many_to_one")
