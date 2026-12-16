@@ -86,7 +86,7 @@ with overview:
     with left:
         st.subheader("Revenue and underwriting result by reporting month")
         trend = k.groupby(["period_end_date", "reporting_period"], as_index=False)[["insurance_revenue_eur", "underwriting_result"]].sum().sort_values("period_end_date")
-        trend = trend.melt("reporting_period", var_name="metric", value_name="amount_eur")
+        trend = trend.melt(id_vars=["period_end_date", "reporting_period"], var_name="metric", value_name="amount_eur")
         st.plotly_chart(px.line(trend, x="reporting_period", y="amount_eur", color="metric", markers=True), use_container_width=True)
     with right:
         st.subheader("Revenue by business line")
@@ -181,7 +181,10 @@ with data_tab:
     counts = pd.DataFrame([{"table": name, "records": len(frame)} for name, frame in tables.items()])
     st.dataframe(counts, use_container_width=True, hide_index=True)
     st.subheader("Filtered fact data (EUR translated)")
-    st.dataframe(k, use_container_width=True, hide_index=True)
-    st.download_button("Download filtered finance model", k.to_csv(index=False), "finops_ai_filtered_model.csv", "text/csv")
+    display_model = k.copy()
+    for date_col in ["period_start_date", "period_end_date"]:
+        display_model[date_col] = display_model[date_col].dt.strftime("%d.%m.%Y")
+    st.dataframe(display_model, use_container_width=True, hide_index=True)
+    st.download_button("Download filtered finance model", display_model.to_csv(index=False), "finops_ai_filtered_model.csv", "text/csv")
 
 st.caption("All figures are synthetic. Combined ratio = (claims incurred + acquisition costs + operating expenses) / insurance revenue in this prototype. Not a universal statutory or actuarial definition.")
