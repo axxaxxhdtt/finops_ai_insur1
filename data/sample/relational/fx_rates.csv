@@ -1,0 +1,19 @@
+fx_rate_id,period_id,currency,rate_to_eur,source
+FX-2026-01-CHF,2026-01,CHF,0.95,Synthetic reference rate
+FX-2026-01-GBP,2026-01,GBP,1.17,Synthetic reference rate
+FX-2026-01-EUR,2026-01,EUR,1,Synthetic reference rate
+FX-2026-02-CHF,2026-02,CHF,0.951,Synthetic reference rate
+FX-2026-02-GBP,2026-02,GBP,1.171,Synthetic reference rate
+FX-2026-02-EUR,2026-02,EUR,1,Synthetic reference rate
+FX-2026-03-CHF,2026-03,CHF,0.952,Synthetic reference rate
+FX-2026-03-GBP,2026-03,GBP,1.168,Synthetic reference rate
+FX-2026-03-EUR,2026-03,EUR,1,Synthetic reference rate
+FX-2026-04-CHF,2026-04,CHF,0.949,Synthetic reference rate
+FX-2026-04-GBP,2026-04,GBP,1.174,Synthetic reference rate
+FX-2026-04-EUR,2026-04,EUR,1,Synthetic reference rate
+FX-2026-05-CHF,2026-05,CHF,0.953,Synthetic reference rate
+FX-2026-05-GBP,2026-05,GBP,1.176,Synthetic reference rate
+FX-2026-05-EUR,2026-05,EUR,1,Synthetic reference rate
+FX-2026-06-CHF,2026-06,CHF,0.955,Synthetic reference rate
+FX-2026-06-GBP,2026-06,GBP,1.18,Synthetic reference rate
+FX-2026-06-EUR,2026-06,EUR,1,Synthetic reference rate

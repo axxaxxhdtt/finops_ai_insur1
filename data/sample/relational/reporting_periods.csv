@@ -1,0 +1,7 @@
+period_id,fiscal_year,quarter,month,close_status
+2026-01,2026,Q1,1,Closed
+2026-02,2026,Q1,2,Closed
+2026-03,2026,Q1,3,Closed
+2026-04,2026,Q2,4,Closed
+2026-05,2026,Q2,5,Closed
+2026-06,2026,Q2,6,In progress

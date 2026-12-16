@@ -1,31 +1,152 @@
-"""Streamlit entry point for FinOps AI."""
+"""Interactive Streamlit dashboard for FinOps AI."""
 from pathlib import Path
 import sys
-ROOT=Path(__file__).resolve().parents[1]; sys.path.insert(0,str(ROOT/"src"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from finops.data.validation import validate_finance_data
-from finops.finance.kpis import calculate_kpis,aggregate_kpis
+from finops.data.relational import load_tables, validate_relational_data, build_finance_model
+from finops.finance.kpis import calculate_kpis, aggregate_kpis
 from finops.automation.controls import detect_exceptions
-st.set_page_config(page_title="FinOps AI",page_icon="📊",layout="wide")
-st.title("FinOps AI"); st.caption("Finance operations & transformation | Insurance and reinsurance")
-st.warning("Prototype using synthetic data. Outputs require finance/actuarial review; no accounting postings are performed.")
-sample=ROOT/"data/sample/insurance_finance_sample.csv"; upload=st.sidebar.file_uploader("Upload finance CSV",type=["csv"])
-try: df=pd.read_csv(upload) if upload else pd.read_csv(sample)
-except Exception as exc: st.error(f"Cannot read file: {exc}"); st.stop()
-issues=validate_finance_data(df)
-if issues: st.error(f"Data quality gate: {len(issues)} issue(s)"); st.dataframe(pd.DataFrame(issues),use_container_width=True); st.stop()
-for c in ["insurance_revenue","claims_incurred","premiums","acquisition_costs","operating_expenses","technical_reserves","budget_revenue","budget_claims"]: df[c]=pd.to_numeric(df[c])
-k=calculate_kpis(df); totals=aggregate_kpis(df); variance=float(df.insurance_revenue.sum()-df.budget_revenue.sum())
-a,b,c,d=st.columns(4); a.metric("Insurance revenue",f"{totals['insurance_revenue']:,.0f}"); b.metric("Claims ratio",f"{totals['claims_ratio']:.1%}" if totals["claims_ratio"] is not None else "N/A"); c.metric("Combined ratio*",f"{totals['combined_ratio']:.1%}" if totals["combined_ratio"] is not None else "N/A"); d.metric("Revenue vs budget",f"{variance:,.0f}")
-left,right=st.columns(2)
-with left:
-    g=df.groupby("entity",as_index=False)[["insurance_revenue","budget_revenue"]].sum().melt("entity",var_name="measure",value_name="amount"); st.subheader("Revenue vs budget by entity"); st.plotly_chart(px.bar(g,x="entity",y="amount",color="measure",barmode="group"),use_container_width=True)
-with right:
-    g=k.groupby("business_line",as_index=False).combined_ratio.mean(); st.subheader("Average combined ratio by line"); st.plotly_chart(px.bar(g,x="business_line",y="combined_ratio"),use_container_width=True)
-st.subheader("Control exceptions"); e=detect_exceptions(df)
-if e.empty: st.success("No exceptions under the current control rules.")
-else: st.dataframe(e,use_container_width=True,hide_index=True)
-st.subheader("Dataset and calculated metrics"); st.dataframe(k,use_container_width=True,hide_index=True)
-st.caption("* Simplified prototype convention: (claims incurred + acquisition costs + operating expenses) / insurance revenue. Not a universal statutory or actuarial definition.")
+
+st.set_page_config(page_title="FinOps AI | Insurance Finance Intelligence", page_icon="📊", layout="wide")
+st.title("FinOps AI")
+st.caption("Intelligent Finance Operations & Transformation Platform | Insurance & Reinsurance")
+st.warning("Synthetic portfolio data. EUR consolidation uses illustrative FX rates. KPI conventions are for demonstration, not statutory or actuarial reporting.")
+
+try:
+    tables = load_tables(ROOT / "data" / "sample" / "relational")
+    issues = validate_relational_data(tables)
+    if issues:
+        st.error(f"Relational data quality gate: {len(issues)} issue(s)")
+        st.dataframe(pd.DataFrame(issues), use_container_width=True, hide_index=True)
+        st.stop()
+    base = build_finance_model(tables)
+except Exception as exc:
+    st.error(f"Unable to load relational finance model: {exc}")
+    st.stop()
+
+st.sidebar.header("Analysis filters")
+entities = st.sidebar.multiselect("Legal entity", sorted(base["entity_name"].unique()), default=sorted(base["entity_name"].unique()))
+regions = st.sidebar.multiselect("Region", sorted(base["region"].unique()), default=sorted(base["region"].unique()))
+lines = st.sidebar.multiselect("Business line", sorted(base["business_line_name"].unique()), default=sorted(base["business_line_name"].unique()))
+periods = sorted(base["reporting_period"].unique())
+selected_periods = st.sidebar.multiselect("Reporting period", periods, default=periods)
+st.sidebar.caption("All consolidated monetary values are translated to EUR using the synthetic period FX table.")
+threshold = st.sidebar.slider("Variance control threshold", min_value=5, max_value=50, value=15, step=5, format="%d%%") / 100
+
+filtered = base[
+    base["entity_name"].isin(entities)
+    & base["region"].isin(regions)
+    & base["business_line_name"].isin(lines)
+    & base["reporting_period"].isin(selected_periods)
+].copy()
+if filtered.empty:
+    st.info("No records match the selected filters. Adjust the sidebar selections.")
+    st.stop()
+
+k = calculate_kpis(filtered)
+totals = aggregate_kpis(filtered)
+def eur(value):
+    return f"€{value:,.0f}"
+def pct(value):
+    return f"{value:.1%}" if value is not None and pd.notna(value) else "N/A"
+
+st.caption(f"Showing {len(filtered):,} fact records | {filtered.entity_name.nunique()} entities | {filtered.business_line_name.nunique()} business lines | {filtered.reporting_period.nunique()} periods")
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Insurance revenue", eur(totals["insurance_revenue"]), f"{pct(totals['revenue_variance_pct'])} vs budget")
+m2.metric("Claims ratio", pct(totals["claims_ratio"]))
+m3.metric("Combined ratio", pct(totals["combined_ratio"]))
+m4.metric("Underwriting result", eur(totals["underwriting_result"]), f"Margin {pct(totals['underwriting_margin'])}")
+m5, m6, m7, m8 = st.columns(4)
+m5.metric("Gross premiums", eur(totals["premiums"]))
+m6.metric("Claims paid / incurred", pct(totals["paid_to_incurred_ratio"]))
+m7.metric("Acquisition ratio", pct(totals["acquisition_ratio"]))
+m8.metric("Operating expense ratio", pct(totals["operating_expense_ratio"]))
+
+overview, performance, budget, controls, data_tab = st.tabs(["Overview", "Performance", "Budget analysis", "Controls & closing", "Data model"])
+
+with overview:
+    left, right = st.columns(2)
+    with left:
+        st.subheader("Revenue and underwriting result by period")
+        trend = k.groupby("reporting_period", as_index=False)[["insurance_revenue_eur", "underwriting_result"]].sum()
+        trend = trend.melt("reporting_period", var_name="metric", value_name="amount_eur")
+        st.plotly_chart(px.line(trend, x="reporting_period", y="amount_eur", color="metric", markers=True), use_container_width=True)
+    with right:
+        st.subheader("Revenue by business line")
+        mix = k.groupby("business_line_name", as_index=False)["insurance_revenue_eur"].sum()
+        st.plotly_chart(px.pie(mix, names="business_line_name", values="insurance_revenue_eur", hole=0.55), use_container_width=True)
+    st.subheader("Performance by entity")
+    entity_view = k.groupby("entity_name", as_index=False).agg(
+        revenue_eur=("insurance_revenue_eur", "sum"),
+        claims_eur=("claims_incurred_eur", "sum"),
+        expenses_eur=("total_expenses", "sum"),
+        underwriting_result_eur=("underwriting_result", "sum"),
+    )
+    entity_view["combined_ratio"] = (entity_view["claims_eur"] + entity_view["expenses_eur"] - entity_view["claims_eur"]) / entity_view["revenue_eur"]
+    st.plotly_chart(px.bar(entity_view, x="entity_name", y="revenue_eur", color="underwriting_result_eur", title="Insurance revenue (EUR), coloured by underwriting result"), use_container_width=True)
+
+with performance:
+    st.subheader("Insurance performance indicators")
+    ratio_cols = ["claims_ratio", "acquisition_ratio", "operating_expense_ratio", "expense_ratio", "combined_ratio", "underwriting_margin", "paid_to_incurred_ratio", "reserve_to_incurred_ratio", "premium_to_revenue_ratio"]
+    choice = st.selectbox("Select KPI for trend analysis", ratio_cols, index=4)
+    trend = k.groupby("reporting_period", as_index=False)[choice].mean()
+    st.plotly_chart(px.line(trend, x="reporting_period", y=choice, markers=True, title=f"{choice.replace('_', ' ').title()} by reporting period"), use_container_width=True)
+    line_view = k.groupby("business_line_name", as_index=False).agg(
+        revenue_eur=("insurance_revenue_eur", "sum"),
+        claims_eur=("claims_incurred_eur", "sum"),
+        acquisition_eur=("acquisition_costs_eur", "sum"),
+        opex_eur=("operating_expenses_eur", "sum"),
+    )
+    line_view["combined_ratio"] = (line_view["claims_eur"] + line_view["acquisition_eur"] + line_view["opex_eur"]) / line_view["revenue_eur"]
+    st.subheader("Combined ratio by business line")
+    st.plotly_chart(px.bar(line_view, x="business_line_name", y="combined_ratio", text_auto=".1%"), use_container_width=True)
+    st.subheader("Detailed KPI records")
+    display_cols = ["entity_name", "reporting_period", "business_line_name", "insurance_revenue_eur", "claims_incurred_eur", "claims_ratio", "expense_ratio", "combined_ratio", "underwriting_result", "underwriting_margin"]
+    st.dataframe(k[display_cols].round(4), use_container_width=True, hide_index=True)
+
+with budget:
+    st.subheader("Actual vs budget")
+    budget_view = k.groupby("entity_name", as_index=False).agg(
+        actual_revenue=("insurance_revenue_eur", "sum"),
+        budget_revenue=("budget_revenue_eur", "sum"),
+        actual_claims=("claims_incurred_eur", "sum"),
+        budget_claims=("budget_claims_eur", "sum"),
+    )
+    budget_view["revenue_variance"] = budget_view["actual_revenue"] - budget_view["budget_revenue"]
+    budget_view["revenue_variance_pct"] = budget_view["revenue_variance"] / budget_view["budget_revenue"].replace(0, float("nan"))
+    st.plotly_chart(px.bar(budget_view.melt("entity_name", value_vars=["actual_revenue", "budget_revenue"], var_name="scenario", value_name="amount_eur"), x="entity_name", y="amount_eur", color="scenario", barmode="group"), use_container_width=True)
+    st.dataframe(budget_view.style.format({c: "€{:,.0f}" for c in ["actual_revenue", "budget_revenue", "actual_claims", "budget_claims", "revenue_variance"]}).format({"revenue_variance_pct": "{:.1%}"}), use_container_width=True, hide_index=True)
+    st.subheader("Revenue variance by entity and business line")
+    detail = k.groupby(["entity_name", "business_line_name"], as_index=False)[["revenue_variance", "revenue_variance_pct"]].mean()
+    st.dataframe(detail.style.format({"revenue_variance": "€{:,.0f}", "revenue_variance_pct": "{:.1%}"}), use_container_width=True, hide_index=True)
+
+with controls:
+    st.subheader("Automated finance controls")
+    exceptions = detect_exceptions(filtered, threshold=threshold)
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Detected exceptions", len(exceptions))
+    c2.metric("High severity", int((exceptions["severity"] == "high").sum()) if not exceptions.empty else 0)
+    c3.metric("Threshold", f"{threshold:.0%}")
+    if exceptions.empty:
+        st.success("No exceptions under the selected threshold and filters.")
+    else:
+        severity_filter = st.multiselect("Severity", ["high", "medium"], default=["high", "medium"])
+        st.dataframe(exceptions[exceptions["severity"].isin(severity_filter)], use_container_width=True, hide_index=True)
+        st.download_button("Download exceptions CSV", exceptions.to_csv(index=False), "finops_ai_exceptions.csv", "text/csv")
+    st.caption("Controls are read-only. Exceptions require investigation and human approval; no journal entries or source records are changed.")
+
+with data_tab:
+    st.subheader("Relational data model")
+    st.markdown("**Primary and foreign keys**")
+    st.code("entities.entity_id (PK) ──< actuals.entity_id (FK)\nentities.entity_id (PK) ──< budgets.entity_id (FK)\nbusiness_lines.business_line_id (PK) ──< actuals.business_line_id (FK)\nreporting_periods.period_id (PK) ──< actuals.period_id (FK)\nreporting_periods.period_id (PK) ──< fx_rates.period_id (FK)\nactuals + budgets: entity_id + period_id + business_line_id (unique grain)\nfx_rates: period_id + currency (unique grain)")
+    counts = pd.DataFrame([{"table": name, "records": len(frame)} for name, frame in tables.items()])
+    st.dataframe(counts, use_container_width=True, hide_index=True)
+    st.subheader("Filtered fact data (EUR translated)")
+    st.dataframe(k, use_container_width=True, hide_index=True)
+    st.download_button("Download filtered finance model", k.to_csv(index=False), "finops_ai_filtered_model.csv", "text/csv")
+
+st.caption("All figures are synthetic. Combined ratio = (claims incurred + acquisition costs + operating expenses) / insurance revenue in this prototype. Not a universal statutory or actuarial definition.")

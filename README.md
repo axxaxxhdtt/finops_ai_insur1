@@ -1,79 +1,56 @@
 # FinOps AI
 ### Intelligent Finance Operations & Transformation Platform
 
-FinOps AI is an AI-enabled finance operations prototype for insurance and reinsurance. It combines deterministic financial controls, insurance performance metrics, exception management and an explainable AI copilot.
+FinOps AI is an AI-enabled finance operations prototype for insurance and reinsurance. It combines relational finance data, deterministic KPIs, budget analysis, data-quality controls and an interactive Streamlit dashboard.
 
-> **Project status:** MVP foundation in active development. Synthetic data only. This is a learning and portfolio project, not a regulated accounting, actuarial or IFRS 17 calculation engine.
+> **Project status:** Interactive MVP in active development. Synthetic data only. This is a learning and portfolio project, not a regulated accounting, actuarial or IFRS 17 calculation engine.
 
-## Why this project
-Finance teams in insurance and reinsurance work across entities, currencies, reporting periods and complex technical data. FinOps AI demonstrates how Python analytics and carefully governed generative AI can improve data quality, month-end controls and management reporting while keeping financial decisions under human control.
-
-## MVP capabilities
-- Import CSV datasets and validate required fields, types, missing values and duplicate business keys.
-- Calculate insurance finance KPIs using transparent, deterministic Python functions.
-- Compare actuals against budget and identify material movements.
-- Detect data and performance exceptions with severity, traceable source context and recommended review actions.
-- Explore results in a Streamlit dashboard.
-- Provide an AI copilot interface (OpenAI API integration is optional and requires your own API key).
-
-## Architecture
-```text
-CSV / Excel
-    |
-    v
-Data ingestion & validation --> SQLite-ready domain layer
-    |
-    +--> Deterministic KPI and variance calculations
-    |
-    +--> Finance control / exception engine
-    |
-    v
-Streamlit dashboard --> AI explanation layer (optional)
-```
+## Current capabilities
+- Six linked CSV tables with primary keys, foreign keys and defined fact grain.
+- Referential-integrity checks, duplicate-key checks, numeric validation and FX-rate checks.
+- Three synthetic legal entities, four business lines and six monthly reporting periods.
+- Multi-currency actuals and budgets consolidated to EUR using illustrative monthly FX rates.
+- Interactive filters for entity, region, business line and reporting period.
+- Overview, performance, budget analysis, controls and data-model dashboard tabs.
+- Claims, expense and combined ratios, underwriting result/margin, claims paid-to-incurred, reserve-to-incurred, premium-to-revenue and budget variances.
+- Configurable variance-control threshold and CSV downloads.
 
 ## Quick start
 Requires Python 3.11+.
 
 ```bash
-git clone https://github.com/axxaxxhdtt/finops_ai_insur1.git
-cd finops_ai_insur1
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
-streamlit run app/main.py
+python -m streamlit run app/main.py
 ```
 
-Use the included sample file at `data/sample/insurance_finance_sample.csv`. The app can also accept your own CSV. Do not upload confidential, personal or policyholder data.
+## Relational data model
+Files are under `data/sample/relational/`:
+- `entities.csv`: legal-entity dimension; `entity_id` is PK.
+- `business_lines.csv`: business-line dimension; `business_line_id` is PK.
+- `reporting_periods.csv`: period dimension; `period_id` is PK.
+- `actuals.csv`: actual financial fact; `actual_id` is PK and entity/period/business-line IDs are FKs.
+- `budgets.csv`: budget fact; `budget_id` is PK and entity/period/business-line IDs are FKs.
+- `fx_rates.csv`: FX dimension/fact; `fx_rate_id` is PK, `period_id` is FK and period + currency is unique.
 
-## Data model
-One row represents one entity, reporting period and business line. Monetary values are represented in a single reporting currency per dataset for this MVP; currency conversion is not yet implemented.
+Actuals and budgets share a unique grain: entity + reporting period + business line. Entity functional currency is translated to EUR using the relevant reporting-period FX rate. All records and rates are synthetic.
 
-| Field | Description |
-|---|---|
-| entity | Legal entity / reporting unit |
-| reporting_period | Period in YYYY-MM format |
-| business_line | Insurance business line |
-| insurance_revenue | Insurance revenue for the period |
-| insurance_service_expenses | Insurance service expenses |
-| claims_paid | Claims cash paid |
-| claims_incurred | Claims incurred in the period |
-| premiums | Premium volume indicator |
-| acquisition_costs | Acquisition costs |
-| operating_expenses | Operating expenses |
-| technical_reserves | Technical reserves balance |
-| budget_revenue | Budgeted insurance revenue |
-| budget_claims | Budgeted claims incurred |
+## KPI definitions
+- Claims ratio = claims incurred / insurance revenue.
+- Acquisition ratio = acquisition costs / insurance revenue.
+- Operating expense ratio = operating expenses / insurance revenue.
+- Expense ratio = (acquisition costs + operating expenses) / insurance revenue.
+- Combined ratio (prototype) = (claims incurred + acquisition costs + operating expenses) / insurance revenue.
+- Underwriting result = insurance revenue - claims incurred - acquisition costs - operating expenses.
+- Underwriting margin = underwriting result / insurance revenue.
+- Paid-to-incurred ratio = claims paid / claims incurred.
+- Reserve-to-incurred ratio = technical reserves / claims incurred (not a reserve adequacy measure).
+- Premium-to-revenue ratio = premiums / insurance revenue.
+- Budget variances = actual - budget; variance % = variance / budget.
 
-## KPI definitions (MVP conventions)
-- **Claims ratio** = claims incurred / insurance revenue.
-- **Expense ratio** = (acquisition costs + operating expenses) / insurance revenue.
-- **Combined ratio (prototype)** = (claims incurred + acquisition costs + operating expenses) / insurance revenue.
+These are simplified portfolio-analysis conventions, not universal statutory or actuarial definitions. Consolidated monetary values are EUR; ratios are calculated from aggregated converted amounts.
 
-These are simplified portfolio-analysis conventions for the synthetic dataset. They are not universal statutory definitions and should not be used for external reporting without actuarial/accounting validation. Ratios are undefined when the denominator is zero.
-
-## Governance and controls
-- Financial calculations are performed in Python, not generated by the language model.
+## Governance
+- Financial calculations are deterministic Python functions, not LLM outputs.
 - AI is intended to explain tool-derived results, not invent or alter figures.
 - No automatic journal postings, payment execution or source-data mutation.
 - Human review is required before acting on any exception or recommendation.
@@ -81,12 +58,12 @@ These are simplified portfolio-analysis conventions for the synthetic dataset. T
 - Use synthetic or properly anonymised data only.
 
 ## Roadmap
-1. [x] Repository foundation, sample data, validation, KPI engine and dashboard.
-2. [ ] Budget-vs-actual drill-down and configurable control thresholds.
-3. [ ] Persistent data layer and audit trail.
+1. [x] Repository foundation, initial sample data, validation and KPI engine.
+2. [x] Relational synthetic data model, multi-currency conversion, interactive dashboard and KPI expansion.
+3. [ ] SQLite persistence and audit trail.
 4. [ ] OpenAI function calling with read-only finance tools.
 5. [ ] Closing workflow, role-based review and exception lifecycle.
-6. [ ] Tests, CI, deployment and architecture hardening.
+6. [ ] Expanded tests, CI and deployment hardening.
 
 ## Disclaimer
 FinOps AI is a prototype for educational and demonstration purposes. It does not provide accounting, actuarial, legal, tax or investment advice and is not certified for IFRS 17 or regulatory reporting.

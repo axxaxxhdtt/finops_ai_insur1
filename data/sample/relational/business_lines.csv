@@ -1,0 +1,5 @@
+business_line_id,business_line_name,segment
+PROP,Property,Non-life
+LIFE,Life,Life
+MOTOR,Motor,Non-life
+HEALTH,Health,Health
