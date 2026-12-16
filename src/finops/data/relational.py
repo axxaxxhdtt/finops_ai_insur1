@@ -73,6 +73,22 @@ def validate_relational_data(tables: dict[str, pd.DataFrame]) -> list[dict[str, 
             pd.to_datetime(tables["transactions"][col], format="%d.%m.%Y", errors="raise")
         except (ValueError, TypeError):
             issues.append({"severity": "critical", "code": "TRANSACTION_DATE", "message": f"transactions.{col} must use dd.mm.yyyy"})
+    metric_to_actual = {
+        "insurance_revenue": "insurance_revenue",
+        "premiums": "premiums",
+        "claims_paid": "claims_paid",
+        "claims_incurred": "claims_incurred",
+        "acquisition_costs": "acquisition_costs",
+        "operating_expenses": "operating_expenses",
+        "technical_reserves": "technical_reserves",
+    }
+    for metric, actual_col in metric_to_actual.items():
+        if actual_col in tables["actuals"].columns:
+            tx_totals = tables["transactions"].loc[tables["transactions"]["financial_metric"] == metric].groupby("actual_id")["amount_local"].sum()
+            actual_totals = tables["actuals"].set_index("actual_id")[actual_col]
+            aligned = tx_totals.reindex(actual_totals.index)
+            if aligned.isna().any() or not (aligned.round(2) == actual_totals.round(2)).all():
+                issues.append({"severity": "critical", "code": "TRANSACTION_RECONCILIATION", "message": f"transactions do not reconcile to actuals.{actual_col}"})
     for name in ("actuals", "budgets"):
         if tables[name].duplicated(FACT_KEY).any():
             issues.append({"severity": "critical", "code": "FACT_GRAIN", "message": f"{name}: duplicate entity-period-business line grain"})
