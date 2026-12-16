@@ -266,7 +266,7 @@ snapshot_scope = balance_snapshot_base[
     & (balance_snapshot_base["snapshot_date"].dt.date <= end_date)
 ].sort_values("snapshot_date")
 latest_snapshots = snapshot_scope.groupby(["entity_id", "business_line_id"], as_index=False).tail(1)
-reserves = float(latest_snapshots["amount_eur"].sum())
+reserves = float(latest_snapshots["amount_eur"].sum()) if not latest_snapshots.empty else None
 expenses = acquisition + opex
 underwriting = revenue - claims - expenses
 totals = {
@@ -278,7 +278,7 @@ totals = {
     "combined_ratio": (claims + expenses) / revenue if revenue else None,
     "underwriting_result": underwriting, "underwriting_margin": underwriting / revenue if revenue else None,
     "paid_to_incurred_ratio": paid / claims if claims else None,
-    "reserve_to_incurred_ratio": reserves / claims if claims else None,
+    "reserve_to_incurred_ratio": reserves / claims if reserves is not None and claims else None,
     "revenue_variance": revenue - budget_revenue,
     "revenue_variance_pct": (revenue - budget_revenue) / budget_revenue if budget_revenue else None,
     "claims_variance": claims - budget_claims,
@@ -499,7 +499,7 @@ with controls:
         severity_filter = st.multiselect("Severity", ["high", "medium"], default=["high", "medium"])
         st.dataframe(exceptions[exceptions["severity"].isin(severity_filter)], use_container_width=True, hide_index=True)
         st.download_button("Download exceptions CSV", exceptions.to_csv(index=False), "finops_ai_exceptions.csv", "text/csv")
-    st.caption("Controls are read-only. Exceptions require investigation and human approval; no journal entries or source records are changed.")
+    st.caption("Controls run on monthly fact records for every reporting month overlapping the selected date range. For exact daily financial performance, use the Daily performance tab. Controls are read-only; no journal entries or source records are changed.")
 
 with transactions_tab:
     st.subheader("Transaction-level finance ledger")
