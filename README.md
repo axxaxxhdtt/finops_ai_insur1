@@ -67,3 +67,8 @@ These are simplified portfolio-analysis conventions, not universal statutory or 
 
 ## Disclaimer
 FinOps AI is a prototype for educational and demonstration purposes. It does not provide accounting, actuarial, legal, tax or investment advice and is not certified for IFRS 17 or regulatory reporting.
+
+
+## Transaction-level data
+
+The relational sample includes `transactions.csv` with synthetic posting-level rows linked to `actuals.csv` through `actual_id` and to entity, reporting-period and business-line dimensions through foreign keys. Posting and document dates use `dd.mm.yyyy`. The Streamlit Transaction explorer supports posting-date and document-date ranges, financial measure and source-system filters, daily posting charts, debit/credit views and CSV export. These are illustrative subledger-style records, not a balanced statutory general ledger.
