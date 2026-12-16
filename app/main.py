@@ -448,7 +448,9 @@ overview, performance, budget, controls, transactions_tab, data_tab = st.tabs(
     ["Overview", "Performance", "Budget analysis", "Controls & closing", "Transaction explorer", "Data model"]
 )
 with overview:
-    st.subheader("Revenue and underwriting result by reporting month")
+    left, right = st.columns(2)
+    with left:
+        st.subheader("Revenue and underwriting result by reporting month")
         st.caption("Monthly actuals for each selected reporting period. Each point is the sum of the month, not a daily run-rate.")
         trend = k.groupby(["period_end_date", "reporting_period"], as_index=False)[
             ["insurance_revenue_eur", "underwriting_result"]
