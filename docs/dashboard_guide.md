@@ -8,7 +8,7 @@ Choose the reporting window in the sidebar using one of three levels:
 - **Month:** select the first and last calendar month.
 - **Year:** select the first and last calendar year.
 
-The same selection controls headline KPIs, transaction postings and KPI trend charts. Trend charts automatically use the selected level; there is no separate time-aggregation control.
+The same selection controls headline KPIs, transaction postings and the eight KPI trend charts, which are displayed directly below the headline cards on the main dashboard. Chart buckets automatically follow the selected level; there is no separate time-aggregation control.
 
 Monthly actuals and budgets retain their source grain. If a day-level window intersects a month, the monthly budget analysis and monthly controls evaluate the complete reporting month. They do not prorate monthly values to days.
 
@@ -36,13 +36,9 @@ Each headline KPI has an individual trend chart. The chart bucket follows the gl
 
 Only dates with source transaction postings appear in the trend. The sample dataset uses synthetic posting dates and is intended to demonstrate the model, not reproduce a production ledger calendar.
 
-## Variance control threshold
+## Automated finance controls
 
-The threshold applies to monthly actual-versus-budget controls for revenue and incurred claims:
-
-`variance_pct = abs(actual - budget) / abs(budget)`
-
-An exception is created when `variance_pct` is greater than or equal to the selected threshold. A zero budget is excluded because a percentage variance is undefined. Negative-value controls are independent of this threshold. The exception output displays actual, budget, absolute EUR variance, percentage variance and the threshold used.
+The Controls & closing tab flags negative monthly financial values for review. It checks insurance revenue, incurred claims, premiums, acquisition costs and operating expenses, using EUR-converted values where available. Actual-versus-budget variances are shown separately in the Budget analysis tab. Controls are read-only and require human review.
 
 ## Financial interpretation safeguards
 
