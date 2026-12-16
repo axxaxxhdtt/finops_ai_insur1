@@ -7,6 +7,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 from finops.data.relational import (
     load_tables,
@@ -519,24 +520,35 @@ with data_tab:
                 unsafe_allow_html=True,
             )
     st.markdown("### Relationship map")
-    st.markdown(
-        """
-        <div class="model-card">
-          <div class="model-name">Master &amp; reference dimensions</div>
-          <div class="model-meta">entities · business_lines · reporting_periods · fx_rates</div>
-          <div class="model-key">One-to-many relationships into the financial facts</div>
-          <hr>
-          <div class="model-name">Monthly financial layer</div>
-          <div class="model-meta">actuals and budgets share a unique grain: entity + period + business line</div>
-          <div class="model-key">actuals.actual_id → transactions.actual_id</div>
-          <hr>
-          <div class="model-name">Transaction-level lineage</div>
-          <div class="model-meta">Each movement references an entity, business line, reporting period and monthly actual.</div>
-          <div class="model-key">Transactions reconcile to the seven monthly actual measures.</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    node_labels = ["Entities", "Business lines", "Reporting periods", "FX rates", "Actuals", "Budgets", "Transactions"]
+    node_colors = [
+        "rgba(110,174,245,.95)", "rgba(110,174,245,.95)", "rgba(110,174,245,.95)",
+        "rgba(176,157,239,.95)", "rgba(88,199,171,.95)", "rgba(88,199,171,.95)",
+        "rgba(244,181,108,.95)",
+    ]
+    links = {
+        "source": [0, 1, 2, 2, 0, 1, 2, 0, 1, 2, 4],
+        "target": [4, 4, 4, 3, 5, 5, 5, 6, 6, 6, 6],
+        "value":  [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    }
+    relation_fig = go.Figure(data=[go.Sankey(
+        arrangement="snap",
+        node=dict(
+            pad=28, thickness=18, line=dict(color="rgba(220,235,255,.25)", width=1),
+            label=node_labels, color=node_colors,
+            hovertemplate="%{label}<extra></extra>",
+        ),
+        link=dict(
+            source=links["source"], target=links["target"], value=links["value"],
+            color="rgba(157,200,255,.28)",
+            hovertemplate="%{source.label} → %{target.label}<extra></extra>",
+        ),
+    )])
+    relation_fig.update_layout(
+        height=390, margin=dict(l=12, r=12, t=16, b=12),
+        paper_bgcolor="rgba(0,0,0,0)", font=dict(color="#e5efff", size=12),
     )
+    st.plotly_chart(relation_fig, use_container_width=True)
     relation_rows = [
         ("entities", "entity_id", "actuals / budgets / transactions", "1 : N"),
         ("business_lines", "business_line_id", "actuals / budgets / transactions", "1 : N"),
