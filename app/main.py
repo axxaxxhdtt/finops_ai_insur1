@@ -14,7 +14,6 @@ from finops.data.relational import (
     validate_relational_data,
     build_finance_model,
     build_transaction_model,
-    build_daily_budget_model,
     build_balance_snapshot_model,
 )
 from finops.finance.kpis import calculate_kpis, aggregate_kpis
@@ -159,7 +158,6 @@ try:
         st.stop()
     base = build_finance_model(tables)
     transaction_base = build_transaction_model(tables)
-    daily_budget_base = build_daily_budget_model(tables)
     balance_snapshot_base = build_balance_snapshot_model(tables)
 except Exception as exc:
     st.error(f"Unable to load relational finance model: {exc}")
@@ -210,7 +208,7 @@ granularity = st.sidebar.selectbox(
     index=1,
     help="Controls the time grouping of transaction trends. Financial actuals are available at monthly grain.",
 )
-st.sidebar.caption("Daily actuals use dated postings. Budget phasing is an illustrative estimate; reserves use month-end snapshots.")
+st.sidebar.caption("Daily actuals use dated postings; budgets remain monthly; reserves use month-end snapshots.")
 st.sidebar.caption("EUR consolidation uses the synthetic period FX table.")
 threshold = st.sidebar.slider(
     "Variance control threshold", min_value=5, max_value=50, value=15, step=5, format="%d%%"
@@ -241,12 +239,6 @@ daily_tx = transaction_base[
     & transaction_base["business_line_name"].isin(lines)
     & transaction_base["posting_date"].dt.date.between(start_date, end_date)
 ].copy()
-daily_budget = daily_budget_base[
-    daily_budget_base["entity_name"].isin(entities)
-    & daily_budget_base["region"].isin(regions)
-    & daily_budget_base["business_line_name"].isin(lines)
-    & daily_budget_base["phasing_date"].dt.date.between(start_date, end_date)
-].copy()
 
 def flow(metric):
     return float(daily_tx.loc[daily_tx["financial_metric"] == metric, "amount_eur"].sum())
@@ -257,8 +249,6 @@ claims = flow("claims_incurred")
 paid = flow("claims_paid")
 acquisition = flow("acquisition_costs")
 opex = flow("operating_expenses")
-budget_revenue = float(daily_budget["budget_revenue_eur"].sum())
-budget_claims = float(daily_budget["budget_claims_eur"].sum())
 snapshot_scope = balance_snapshot_base[
     balance_snapshot_base["entity_name"].isin(entities)
     & balance_snapshot_base["region"].isin(regions)
@@ -279,10 +269,6 @@ totals = {
     "underwriting_result": underwriting, "underwriting_margin": underwriting / revenue if revenue else None,
     "paid_to_incurred_ratio": paid / claims if claims else None,
     "reserve_to_incurred_ratio": reserves / claims if reserves is not None and claims else None,
-    "revenue_variance": revenue - budget_revenue,
-    "revenue_variance_pct": (revenue - budget_revenue) / budget_revenue if budget_revenue else None,
-    "claims_variance": claims - budget_claims,
-    "claims_variance_pct": (claims - budget_claims) / budget_claims if budget_claims else None,
 }
 
 
@@ -305,9 +291,9 @@ st.caption(
     f"{len(daily_tx):,} postings · {daily_tx.entity_name.nunique()} entities · "
     f"{daily_tx.business_line_name.nunique()} business lines"
 )
-st.caption("Headline flow KPIs use postings within the exact date range. Budget variance uses equal calendar-day phasing (estimate). Technical reserves use the latest available month-end snapshot on or before the end date.")
+st.caption("Headline flow KPIs use postings within the exact date range. No daily budget comparison is calculated because the source budget is monthly. Technical reserves use the latest available month-end snapshot on or before the end date.")
 m1, m2, m3, m4 = st.columns(4)
-m1.metric("Insurance revenue", eur(totals["insurance_revenue"]), f"{pct(totals['revenue_variance_pct'])} vs budget")
+m1.metric("Insurance revenue", eur(totals["insurance_revenue"]), "Actuals only · no daily budget")
 m2.metric("Claims ratio", pct(totals["claims_ratio"]))
 m3.metric("Combined ratio", pct(totals["combined_ratio"]))
 m4.metric("Underwriting result", eur(totals["underwriting_result"]), f"Margin {pct(totals['underwriting_margin'])}")
@@ -411,7 +397,7 @@ with performance:
 
 with budget:
     st.subheader("Monthly actual vs budget")
-    st.caption("This view compares complete monthly actuals and budgets for selected reporting months. For a partial date range, use Daily performance for dated actual postings and phased daily budget estimates.")
+    st.caption("This view compares complete monthly actuals and monthly budgets for reporting months overlapping the selected date range. It does not prorate either side for partial-month selections.")
     budget_view = k.groupby("entity_name", as_index=False).agg(
         actual_revenue=("insurance_revenue_eur", "sum"),
         budget_revenue=("budget_revenue_eur", "sum"),
@@ -449,7 +435,7 @@ with budget:
 
 with daily_performance:
     st.subheader("Daily financial performance")
-    st.caption("Flow measures are aggregated from posting dates. Budget values are equally phased across calendar days and are estimates, not an approved daily budget.")
+    st.caption("Flow measures are aggregated from exact posting dates. Budgets remain at monthly grain; no daily allocation or estimate is created.")
     daily_flow = daily_tx[daily_tx["financial_metric"].isin([
         "insurance_revenue", "claims_incurred", "claims_paid",
         "acquisition_costs", "operating_expenses", "premiums",
@@ -473,19 +459,7 @@ with daily_performance:
         fig = px.line(daily_long, x="time_bucket", y="amount_eur", color="measure", markers=True, title=f"Posted financial flows by {granularity.lower()}")
         fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
         st.plotly_chart(fig, use_container_width=True)
-    daily_budget["time_bucket"] = reporting_bucket(daily_budget["phasing_date"])
-    daily_actual = daily_tx[daily_tx["financial_metric"] == "insurance_revenue"].copy()
-    daily_actual["time_bucket"] = reporting_bucket(daily_actual["posting_date"])
-    budget_by_bucket = daily_budget.groupby("time_bucket", as_index=False)["budget_revenue_eur"].sum()
-    actual_by_bucket = daily_actual.groupby("time_bucket", as_index=False)["amount_eur"].sum()
-    daily_compare = budget_by_bucket.merge(actual_by_bucket, on="time_bucket", how="outer")
-    if not daily_compare.empty:
-        daily_compare[["budget_revenue_eur", "amount_eur"]] = daily_compare[["budget_revenue_eur", "amount_eur"]].fillna(0)
-        daily_compare = daily_compare.rename(columns={"budget_revenue_eur": "phased_budget_eur", "amount_eur": "actual_revenue_eur"})
-        st.subheader(f"Revenue: actuals vs phased budget by {granularity.lower()}")
-        fig = px.bar(daily_compare, x="time_bucket", y=["actual_revenue_eur", "phased_budget_eur"], barmode="group")
-        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#dce7f7")
-        st.plotly_chart(fig, use_container_width=True)
+    st.info("Budget comparison is intentionally unavailable at daily granularity. The approved dataset contains monthly budget values only; compare budget in the Monthly actual vs budget tab at reporting-period level.")
     st.subheader("Balance sheet snapshot")
     st.caption("Technical reserves are a point-in-time balance. The dashboard shows the latest month-end snapshot available on or before the selected end date; snapshots are never summed across dates.")
     if latest_snapshots.empty:
@@ -497,7 +471,7 @@ with daily_performance:
     if not daily_flow.empty:
         st.subheader("Daily flow detail")
         st.dataframe(daily_series, use_container_width=True, hide_index=True)
-    st.caption("Synthetic posting dates and daily budget phasing are designed for portfolio demonstration. They are not sourced from a production ledger or approved budget calendar.")
+    st.caption("Synthetic posting dates are designed for portfolio demonstration and are not sourced from a production ledger.")
 
 with controls:
     st.subheader("Automated finance controls")
@@ -617,10 +591,9 @@ with data_tab:
         "actuals": ("Actuals", "Financial fact", "actual_id · PK", "Monthly actual financial measures"),
         "budgets": ("Budgets", "Financial fact", "budget_id · PK", "Monthly plan and budget measures"),
         "transactions": ("Transactions", "Posting-level fact", "transaction_id · PK", "Dated source movements linked to actuals"),
-        "daily_budget_phasing": ("Daily budget phasing", "Planning fact", "budget_day_id · PK", "Estimated daily allocation of monthly budget"),
         "balance_snapshots": ("Balance snapshots", "Point-in-time fact", "snapshot_id · PK", "Month-end technical reserve balances"),
     }
-    preferred_order = ["entities", "business_lines", "periods", "fx_rates", "actuals", "budgets", "transactions", "daily_budget_phasing", "balance_snapshots"]
+    preferred_order = ["entities", "business_lines", "periods", "fx_rates", "actuals", "budgets", "transactions", "balance_snapshots"]
     for row_start in range(0, len(preferred_order), 4):
         cards = st.columns(4)
         for column_index, name in enumerate(preferred_order[row_start:row_start + 4]):
@@ -634,16 +607,16 @@ with data_tab:
                     unsafe_allow_html=True,
                 )
     st.markdown("### Relationship map")
-    node_labels = ["Entities", "Business lines", "Reporting periods", "FX rates", "Actuals", "Budgets", "Transactions", "Daily budget phasing", "Balance snapshots"]
+    node_labels = ["Entities", "Business lines", "Reporting periods", "FX rates", "Actuals", "Budgets", "Transactions", "Balance snapshots"]
     node_colors = [
         "rgba(110,174,245,.95)", "rgba(110,174,245,.95)", "rgba(110,174,245,.95)",
         "rgba(176,157,239,.95)", "rgba(88,199,171,.95)", "rgba(88,199,171,.95)",
-        "rgba(244,181,108,.95)", "rgba(176,157,239,.95)", "rgba(88,199,171,.95)",
+        "rgba(244,181,108,.95)", "rgba(88,199,171,.95)",
     ]
     links = {
-        "source": [0, 1, 2, 2, 0, 1, 2, 0, 1, 2, 4, 5, 0, 1, 2, 4],
-        "target": [4, 4, 4, 3, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 7, 8],
-        "value": [1] * 16,
+        "source": [0, 1, 2, 2, 0, 1, 2, 0, 1, 2, 4],
+        "target": [4, 4, 4, 3, 5, 5, 5, 6, 6, 6, 7],
+        "value": [1] * 11,
     }
     relation_fig = go.Figure(data=[go.Sankey(
         arrangement="snap",
@@ -664,11 +637,10 @@ with data_tab:
     )
     st.plotly_chart(relation_fig, use_container_width=True)
     relation_rows = [
-        ("entities", "entity_id", "actuals / budgets / transactions", "1 : N"),
-        ("business_lines", "business_line_id", "actuals / budgets / transactions", "1 : N"),
-        ("periods", "period_id", "actuals / budgets / fx_rates / transactions", "1 : N"),
+        ("entities", "entity_id", "actuals / budgets / transactions / snapshots", "1 : N"),
+        ("business_lines", "business_line_id", "actuals / budgets / transactions / snapshots", "1 : N"),
+        ("periods", "period_id", "actuals / budgets / fx_rates / transactions / snapshots", "1 : N"),
         ("actuals", "actual_id", "transactions / balance_snapshots", "1 : N"),
-        ("budgets", "budget_id", "daily_budget_phasing", "1 : N"),
         ("periods + currency", "composite key", "fx_rates", "Unique"),
         ("entity + period + business line", "composite grain", "actuals / budgets", "Unique"),
     ]
