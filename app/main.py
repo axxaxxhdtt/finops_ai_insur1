@@ -464,9 +464,10 @@ with daily_performance:
         st.plotly_chart(fig, use_container_width=True)
     daily_budget_total = daily_budget.groupby("phasing_date", as_index=False)["budget_revenue_eur"].sum()
     daily_actual_total = daily_tx[daily_tx["financial_metric"] == "insurance_revenue"].groupby("posting_date", as_index=False)["amount_eur"].sum()
-    daily_compare = daily_budget_total.merge(daily_actual_total, left_on="phasing_date", right_on="posting_date", how="outer").fillna(0)
+    daily_compare = daily_budget_total.merge(daily_actual_total, left_on="phasing_date", right_on="posting_date", how="outer")
     if not daily_compare.empty:
         daily_compare["date"] = daily_compare["phasing_date"].fillna(daily_compare["posting_date"])
+        daily_compare[["budget_revenue_eur", "amount_eur"]] = daily_compare[["budget_revenue_eur", "amount_eur"]].fillna(0)
         daily_compare = daily_compare.rename(columns={"budget_revenue_eur": "phased_budget_eur", "amount_eur": "actual_revenue_eur"})
         st.subheader("Revenue: daily actuals vs phased budget")
         fig = px.bar(daily_compare, x="date", y=["actual_revenue_eur", "phased_budget_eur"], barmode="group")
