@@ -41,6 +41,18 @@ st.markdown(
     .stApp, .stApp p, .stApp label, .stApp input, .stApp textarea, .stApp [data-testid="stMarkdownContainer"] { font-size: 1rem; }
     .stApp [data-testid="stWidgetLabel"] p, .stApp [data-testid="stWidgetLabel"] label { font-size: .94rem !important; }
     .stApp [data-testid="stCaptionContainer"], .stApp .stCaption { font-size: .84rem !important; }
+    .intel-explainer {
+      color: #c4c4c4 !important; font-size: .94rem !important;
+      line-height: 1.55 !important; font-weight: 400 !important;
+      margin: 0 0 12px 0 !important;
+    }
+    .intel-explainer * { color: #c4c4c4 !important; font-size: .94rem !important; }
+    [data-testid="stMultiSelect"] [data-baseweb="tag"] {
+      max-width: 100%; height: auto; white-space: normal;
+    }
+    [data-testid="stMultiSelect"] [data-baseweb="tag"] span {
+      white-space: normal; overflow-wrap: anywhere; line-height: 1.25;
+    }
     .stApp { background: var(--bg); color: var(--text); }
     [data-testid="stHeader"] { background: rgba(0,0,0,.98); border-bottom: 1px solid var(--border); }
     [data-testid="stToolbar"] { right: 1rem; }
@@ -187,14 +199,70 @@ with selection_workspace, st.container(border=True):
         "Legal entity", sorted(base["entity_name"].unique()),
         default=sorted(base["entity_name"].unique()),
     )
-    regions = st.multiselect(
-        "Region", sorted(base["region"].unique()),
-        default=sorted(base["region"].unique()),
+    region_values = sorted(base["region"].unique())
+    region_map_data = pd.DataFrame([
+        {"region": "Europe", "lat": 50.5, "lon": 10.0, "entities": "Switzerland · United Kingdom · Germany · France"},
+        {"region": "North America", "lat": 39.0, "lon": -98.0, "entities": "United States"},
+        {"region": "Asia Pacific", "lat": 5.0, "lon": 105.0, "entities": "Singapore"},
+    ])
+    region_map_data = region_map_data[region_map_data["region"].isin(region_values)]
+    region_map = go.Figure(go.Scattergeo(
+        lat=region_map_data["lat"], lon=region_map_data["lon"],
+        text=region_map_data["region"],
+        customdata=region_map_data[["entities"]],
+        mode="markers+text", textposition="top center",
+        marker=dict(size=17, color="#16a34a", opacity=.92,
+                    line=dict(width=1.5, color="#d8f3df")),
+        hovertemplate="<b>%{text}</b><br>%{customdata[0]}<br>Click to filter region<extra></extra>",
+    ))
+    region_map.update_layout(
+        height=205, margin=dict(l=0, r=0, t=4, b=0),
+        paper_bgcolor="#171717", font=dict(color="#d5d5d5", size=10),
+        clickmode="event+select",
+        geo=dict(
+            bgcolor="#171717", showland=True, landcolor="#292929",
+            showocean=True, oceancolor="#111111", showlakes=False,
+            showcountries=True, countrycolor="#454545",
+            showcoastlines=True, coastlinecolor="#454545",
+            projection_type="natural earth",
+            lataxis_range=[-48, 78], lonaxis_range=[-165, 180],
+        ),
+        showlegend=False,
     )
+    map_event = st.plotly_chart(
+        region_map, use_container_width=True, config={"displayModeBar": False},
+        key="region_selection_map", on_select="rerun", selection_mode="points",
+    )
+    map_points = map_event.selection.points if hasattr(map_event, "selection") else []
+    if map_points:
+        point_index = map_points[-1].get("point_index")
+        if point_index is not None and 0 <= point_index < len(region_map_data):
+            chosen_region = region_map_data.iloc[point_index]["region"]
+            st.session_state["region_filter"] = [chosen_region]
+    regions = st.multiselect(
+        "Region · select on map or use list", region_values,
+        default=region_values, key="region_filter",
+        help="Click a regional marker on the map to focus the dashboard. Use this list to select multiple regions.",
+    )
+    with st.expander("View full selected names", expanded=False):
+        for label, values in [
+            ("Legal entities", entities if "entities" in locals() else []),
+            ("Regions", regions),
+        ]:
+            st.markdown(f"**{label}**")
+            for value in values:
+                st.write(f"• {value}")
     lines = st.multiselect(
         "Business line", sorted(base["business_line_name"].unique()),
-        default=sorted(base["business_line_name"].unique()),
+        default=sorted(base["business_line_name"].unique()), key="business_line_filter",
     )
+    with st.expander("View complete portfolio selection", expanded=False):
+        st.markdown("**Legal entities**")
+        for value in entities:
+            st.write(f"• {value}")
+        st.markdown("**Business lines**")
+        for value in lines:
+            st.write(f"• {value}")
     period_dim = tables["periods"].copy()
     period_dim["period_start_date"] = pd.to_datetime(period_dim["period_start_date"], format="%d.%m.%Y")
     period_dim["period_end_date"] = pd.to_datetime(period_dim["period_end_date"], format="%d.%m.%Y")
@@ -859,7 +927,7 @@ with intelligence_workspace, st.container(border=True):
     ) / intel_monthly["revenue"].replace(0, np.nan)
 
     with st.expander("01 · Forecast & scenarios", expanded=True):
-        st.markdown("Uses historical monthly KPI observations and lagged values to estimate future performance. Select a target metric, forecast horizon and scenario adjustment to compare the projected path with reported results.")
+        st.markdown('<div class="intel-explainer">Uses historical monthly KPI observations and lagged values to estimate future performance. Select a target metric, forecast horizon and scenario adjustment to compare the projected path with reported results.</div>', unsafe_allow_html=True)
         forecast_metric = st.selectbox(
             "Target KPI", ["Revenue", "Claims ratio", "Combined ratio", "Underwriting result"],
             key="intel_forecast_metric",
@@ -946,7 +1014,7 @@ with intelligence_workspace, st.container(border=True):
         st.caption("The scenario overlay is a transparent deterministic adjustment to the model output; it is not a separately trained stress model.")
 
     with st.expander("02 · Monte Carlo simulation", expanded=False):
-        st.markdown("Resamples historical monthly revenue growth and claims-ratio movements to generate a range of possible outcomes. The percentile values summarize the simulated distribution at the end of the selected horizon.")
+        st.markdown('<div class="intel-explainer">Resamples historical monthly revenue growth and claims-ratio movements to generate a range of possible outcomes. The percentile values summarize the simulated distribution at the end of the selected horizon.</div>', unsafe_allow_html=True)
         paths = st.select_slider("Simulation paths", options=[250, 500, 1000, 2000], value=500, key="intel_paths")
         mc_horizon = st.select_slider("Simulation horizon (months)", options=[3, 6, 9, 12], value=6, key="intel_mc_horizon")
         shock = st.slider("Claims severity shock", min_value=0.0, max_value=20.0, value=5.0, step=0.5, key="intel_claims_shock")
@@ -995,7 +1063,7 @@ with intelligence_workspace, st.container(border=True):
             st.info("Insufficient monthly observations for an empirical Monte Carlo simulation.")
 
     with st.expander("03 · Clustering", expanded=False):
-        st.markdown("Groups entity and business-line profiles by scale, claims ratio, combined ratio and operating-cost ratio. Features are standardized before K-means assigns comparable portfolio segments.")
+        st.markdown('<div class="intel-explainer">Groups entity and business-line profiles by scale, claims ratio, combined ratio and operating-cost ratio. Features are standardized before K-means assigns comparable portfolio segments. The chart maps claims burden against total underwriting cost; each bubble is an entity / business-line pair, and bubble area represents revenue.</div>', unsafe_allow_html=True)
         clusters = st.select_slider("Number of clusters", options=[2, 3, 4, 5], value=3, key="intel_clusters")
         profile = filtered.groupby(["entity_name", "business_line_name"], as_index=False).agg(
             revenue=("insurance_revenue_eur", "sum"),
@@ -1015,30 +1083,99 @@ with intelligence_workspace, st.container(border=True):
                 scaled = StandardScaler().fit_transform(np.log1p(profile[["revenue"]]).join(profile[feature_cols[1:]]))
                 km = KMeans(n_clusters=clusters, n_init=15, random_state=42)
                 profile["cluster"] = km.fit_predict(scaled).astype(str)
-                profile["cluster_label"] = "Cluster " + (profile["cluster"].astype(int) + 1).astype(str)
-                fig = px.scatter(
-                    profile,x="claims_ratio",y="combined_ratio",color="cluster_label",
-                    size="revenue",hover_name="entity_name",
-                    hover_data={"business_line_name":True,"opex_ratio":":.1%","revenue":":,.0f","cluster":False},
-                    color_discrete_sequence=["#16a34a","#9a9a9a","#d6a85b","#6c9bcf","#bb82b8"],
-                    size_max=34,
+                cluster_summary = profile.groupby("cluster", as_index=False).agg(
+                    profiles=("entity_name", "size"),
+                    avg_revenue=("revenue", "mean"),
+                    avg_claims_ratio=("claims_ratio", "mean"),
+                    avg_combined_ratio=("combined_ratio", "mean"),
+                    avg_opex_ratio=("opex_ratio", "mean"),
                 )
-                fig.add_hline(y=1.0,line_dash="dot",line_color="#777",
-                              annotation_text="100% combined ratio",annotation_position="top left")
+                overall_combined = float(profile["combined_ratio"].mean())
+                overall_claims = float(profile["claims_ratio"].mean())
+                overall_opex = float(profile["opex_ratio"].mean())
+
+                def describe_cluster(row):
+                    combined_gap = row["avg_combined_ratio"] - overall_combined
+                    claims_gap = row["avg_claims_ratio"] - overall_claims
+                    opex_gap = row["avg_opex_ratio"] - overall_opex
+                    if combined_gap <= -0.04:
+                        label = "Stronger underwriting"
+                    elif claims_gap >= 0.04:
+                        label = "Claims pressure"
+                    elif opex_gap >= 0.015:
+                        label = "Expense pressure"
+                    elif combined_gap >= 0.04:
+                        label = "Profitability pressure"
+                    else:
+                        label = "Portfolio midpoint"
+                    return label
+
+                cluster_summary["segment"] = cluster_summary.apply(describe_cluster, axis=1)
+                label_map = dict(zip(cluster_summary["cluster"], cluster_summary["segment"]))
+                profile["cluster_label"] = profile["cluster"].map(label_map)
+                fig = px.scatter(
+                    profile, x="claims_ratio", y="combined_ratio", color="cluster_label",
+                    size="revenue", hover_name="entity_name",
+                    hover_data={
+                        "business_line_name": True, "revenue": ":,.0f",
+                        "claims_ratio": ":.1%", "combined_ratio": ":.1%",
+                        "opex_ratio": ":.1%", "cluster": False,
+                    },
+                    color_discrete_sequence=["#16a34a", "#d6a85b", "#6c9bcf", "#bb82b8", "#9a9a9a"],
+                    size_max=38, category_orders={"cluster_label": cluster_summary["segment"].tolist()},
+                )
+                fig.add_hline(
+                    y=1.0, line_dash="dot", line_color="#e5e5e5",
+                    annotation_text="100% = break-even threshold",
+                    annotation_position="top left",
+                    annotation_font_color="#e5e5e5",
+                )
+                fig.add_annotation(
+                    x=0.02, y=0.98, xref="paper", yref="paper",
+                    text="Lower claims burden", showarrow=False,
+                    font=dict(color="#9a9a9a", size=10), xanchor="left",
+                )
+                fig.add_annotation(
+                    x=0.98, y=0.05, xref="paper", yref="paper",
+                    text="Higher combined cost", showarrow=False,
+                    font=dict(color="#9a9a9a", size=10), xanchor="right",
+                )
                 fig.update_layout(
-                    title=dict(text="Portfolio risk & profitability map",x=0,font=dict(size=14)),
-                    height=310,margin=dict(l=58,r=18,t=54,b=54),
-                    paper_bgcolor="#101010",plot_bgcolor="#101010",
-                    font=dict(color="#d5d5d5",size=12),
-                    legend=dict(title="K-means segment",orientation="h",y=1.17,x=0,
-                                bgcolor="rgba(0,0,0,0)"),
-                    xaxis=dict(title="Claims ratio",tickformat=".0%",showgrid=True,gridcolor="#292929"),
-                    yaxis=dict(title="Combined ratio",tickformat=".0%",showgrid=True,gridcolor="#292929"),
+                    title=dict(text="Claims burden vs. total underwriting cost", x=0, font=dict(size=14)),
+                    height=365, margin=dict(l=62, r=18, t=62, b=62),
+                    paper_bgcolor="#101010", plot_bgcolor="#101010",
+                    font=dict(color="#d5d5d5", size=12),
+                    legend=dict(title="Segment interpretation", orientation="h", y=1.20, x=0,
+                                bgcolor="rgba(0,0,0,0)", font=dict(size=10)),
+                    xaxis=dict(title="Claims incurred / insurance revenue", tickformat=".0%",
+                               showgrid=True, gridcolor="#292929", zeroline=False),
+                    yaxis=dict(title="Claims + acquisition + operating costs / revenue",
+                               tickformat=".0%", showgrid=True, gridcolor="#292929", zeroline=False),
                     hovermode="closest",
                 )
-                fig.update_traces(marker=dict(line=dict(width=1,color="#111")) )
+                fig.update_traces(marker=dict(line=dict(width=1, color="#111")))
                 st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False}, key="intel_cluster_plot")
-                st.dataframe(profile.groupby("cluster", as_index=False).agg(segments=("entity_name","count"), avg_claims_ratio=("claims_ratio","mean"), avg_combined_ratio=("combined_ratio","mean")).round(3), use_container_width=True, hide_index=True)
+                cluster_summary["Avg. revenue"] = cluster_summary["avg_revenue"].map(lambda v: f"€{v:,.0f}")
+                cluster_summary["Avg. claims ratio"] = cluster_summary["avg_claims_ratio"].map(lambda v: f"{v:.1%}")
+                cluster_summary["Avg. combined ratio"] = cluster_summary["avg_combined_ratio"].map(lambda v: f"{v:.1%}")
+                cluster_summary["Avg. operating expense ratio"] = cluster_summary["avg_opex_ratio"].map(lambda v: f"{v:.1%}")
+                cluster_summary["Interpretation"] = cluster_summary["segment"].map({
+                    "Stronger underwriting": "Below-average combined ratio; stronger underwriting margin.",
+                    "Claims pressure": "Claims consume a larger share of revenue than the portfolio average.",
+                    "Expense pressure": "Operating expenses consume a larger share of revenue than average.",
+                    "Profitability pressure": "Above-average combined ratio; weaker underwriting economics.",
+                    "Portfolio midpoint": "Close to the portfolio averages across the measured ratios.",
+                })
+                st.markdown("**Segment profile and interpretation**")
+                st.dataframe(
+                    cluster_summary[["segment", "profiles", "Avg. revenue", "Avg. claims ratio",
+                                     "Avg. combined ratio", "Avg. operating expense ratio", "Interpretation"]],
+                    use_container_width=True, hide_index=True,
+                )
+                st.caption(
+                    "Read the vertical position against the 100% break-even line: below 100% indicates an underwriting profit before other items; above 100% indicates an underwriting loss. "
+                    "Clusters are relative peer groups, not risk grades. K-means uses log revenue, claims ratio, combined ratio and operating-expense ratio after standardization."
+                )
             except ImportError:
                 st.warning("Install scikit-learn to enable K-means clustering.")
         else:
