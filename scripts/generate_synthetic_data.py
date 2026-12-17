@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Regenerate the deterministic synthetic insurance finance portfolio."""
+"""Regenerate the seeded stochastic synthetic insurance finance portfolio."""
 import csv
 import math
+import random
 from calendar import monthrange
 from datetime import date, timedelta
 from pathlib import Path
@@ -57,6 +58,7 @@ def write(name, headers, rows):
 
 
 def main():
+    rng = random.Random(20261217)
     periods, rates = [], []
     for i in range(59):
         year, month = 2022 + i // 12, i % 12 + 1
@@ -66,7 +68,7 @@ def main():
                         start.strftime("%d.%m.%Y"), end.strftime("%d.%m.%Y"),
                         "In progress" if i == 58 else "Closed"])
         for j, currency in enumerate(("CHF", "GBP", "EUR", "USD", "SGD")):
-            rate = 1.0 if currency == "EUR" else FX[currency] * (1 + .018 * math.sin(i / 7 + j * .6) + .006 * math.cos(i / 3))
+            rate = 1.0 if currency == "EUR" else FX[currency] * math.exp(.018 * math.sin(i / 7 + j * .6) + .006 * math.cos(i / 3) + rng.gauss(0, .009))
             rates.append([f"FX-{year}-{month:02d}-{currency}", pid, currency, f"{rate:.5f}", "Synthetic market-reference curve"])
 
     actuals, budgets, snapshots, transactions = [], [], [], []
@@ -74,39 +76,52 @@ def main():
     for ei, entity in enumerate(ENTITIES):
         entity_id, _, _, _, currency, _, _ = entity
         growth, claims_infl, claims_shift, opex_shift, acq_shift, attainment, claim_budget, expense_budget = PROFILES[ei]
+        revenue_memory = {line[0]: 1.0 for line in LINES}
+        claims_memory = {line[0]: 0.0 for line in LINES}
+        expense_memory = {line[0]: 0.0 for line in LINES}
+        regime = 0
         for mi in range(59):
             year, month = 2022 + mi // 12, mi % 12 + 1
+            if regime == 0 and rng.random() < .10: regime = 1
+            elif regime == 1 and rng.random() < .24: regime = 2
+            elif regime == 2 and rng.random() < .18: regime = 0
+            regime_effect = {0: .0018, 1: -.0065, 2: .0030}[regime]
+            macro_shock = rng.gauss(0, .012) + regime_effect
             pid = f"P{year}-{month:02d}"
             month_end = date(year, month, monthrange(year, month)[1])
             for li, line in enumerate(LINES):
                 line_id, _, _, line_scale, base_claims, base_acq, base_opex, reserve_multiple = line
                 years = mi / 12
                 seasonal = 1 + .045 * math.sin(2 * math.pi * (month - 1) / 12 + li * .27)
-                cycle = 1 + .012 * math.sin((mi + 1) * 1.31 + ei * .77 + li * 1.19) + .006 * math.cos((mi + 2) * .71 + ei * .43)
+                cycle = math.exp(.010 * math.sin((mi + 1) * 1.31 + ei * .77 + li * 1.19) + rng.gauss(0, .022))
                 trend = (1 + growth) ** years * (1 + LINE_GROWTH[li]) ** years
-                revenue = money(1_050_000 * SCALES[ei] * line_scale * trend * seasonal * cycle)
+                revenue_growth = growth / 12 + LINE_GROWTH[li] / 12 + macro_shock + rng.gauss(0, .018)
+                revenue_memory[line_id] *= math.exp(revenue_growth)
+                revenue = money(1_050_000 * SCALES[ei] * line_scale * trend * seasonal * cycle * revenue_memory[line_id] / max(1.0, (1 + growth) ** years * (1 + LINE_GROWTH[li]) ** years))
                 shock = 0.0
                 if entity_id == "UK_INS" and line_id == "PROP" and year == 2024 and month in (7, 8, 9): shock = .13
                 if entity_id == "US_RE" and line_id in ("PROP", "SPECIALTY") and year == 2024 and month in (9, 10, 11): shock = .17
                 if entity_id == "CH_RE" and line_id == "PROP" and year == 2023 and month == 8: shock = .075
                 if entity_id == "FR_INS" and line_id == "MOTOR" and year >= 2025: shock = -.018
-                claims_ratio = max(.35, base_claims * (1 + claims_infl * years) + claims_shift + shock + .012 * math.sin(mi * .53 + li))
+                claims_memory[line_id] = .72 * claims_memory[line_id] + rng.gauss(0, .018) + (regime == 1) * .012
+                claims_ratio = max(.30, base_claims * (1 + claims_infl * years) + claims_shift + shock + claims_memory[line_id] + rng.gauss(0, .012))
                 claims = money(revenue * claims_ratio)
-                paid = money(claims * (.855 + .018 * math.sin(mi * .41 + ei)))
-                acquisition = money(revenue * max(.045, base_acq + acq_shift - .0035 * years))
+                paid = money(claims * min(.98, max(.68, .855 + .018 * math.sin(mi * .41 + ei) + rng.gauss(0, .025))))
+                expense_memory[line_id] = .78 * expense_memory[line_id] + rng.gauss(0, .004)
+                acquisition = money(revenue * max(.045, base_acq + acq_shift - .0035 * years + expense_memory[line_id]))
                 opex_trend = -.004 * years if ei == 2 else (.003 * years if ei == 1 else 0)
-                opex = money(revenue * max(.075, base_opex + opex_shift + opex_trend))
-                premiums = money(revenue * (1.105 + .018 * math.sin(mi * .24 + li * .8)))
-                reserves = money(claims * (reserve_multiple + .18 * math.sin(mi * .16 + ei)))
+                opex = money(revenue * max(.075, base_opex + opex_shift + opex_trend + expense_memory[line_id] + rng.gauss(0, .006)))
+                premiums = money(revenue * max(1.01, 1.105 + .018 * math.sin(mi * .24 + li * .8) + rng.gauss(0, .018)))
+                reserves = money(claims * max(2.5, reserve_multiple + .18 * math.sin(mi * .16 + ei) + rng.gauss(0, .22)))
                 seq += 1
                 actual_id = f"ACT-{seq:06d}"
                 actuals.append([actual_id, entity_id, pid, line_id, revenue, premiums, paid, claims, acquisition, opex, reserves])
-                att = attainment + .012 * math.sin(mi * .33 + li * .4)
-                cbr = claim_budget + (.05 if shock > 0 else 0)
+                att = max(.88, attainment + .012 * math.sin(mi * .33 + li * .4) + rng.gauss(0, .035))
+                cbr = max(.85, claim_budget + (.05 if shock > 0 else 0) + rng.gauss(0, .025))
                 budgets.append([f"BUD-{seq:06d}", entity_id, pid, line_id, money(revenue / att),
                                 money(premiums / (att + .004)), money(claims / cbr),
-                                money(acquisition / expense_budget),
-                                money(opex / (expense_budget + (.01 if ei == 1 else 0)))])
+                                money(acquisition / max(.8, expense_budget + rng.gauss(0, .025))),
+                                money(opex / max(.8, expense_budget + (.01 if ei == 1 else 0) + rng.gauss(0, .025)))])
                 snapshots.append([f"BAL-{seq:06d}", actual_id, entity_id, pid, line_id,
                                   month_end.strftime("%d.%m.%Y"), "technical_reserves", reserves,
                                   currency, "MONTH_END_ACTUALS"])

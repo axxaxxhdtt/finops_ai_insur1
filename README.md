@@ -1,7 +1,7 @@
-# FinOps AI
-### Intelligent Finance Operations & Transformation Platform
+# INSIGHTRA
+### Insurance & Reinsurance Intelligence Platform
 
-FinOps AI is an AI-enabled finance operations prototype for insurance and reinsurance. It combines relational finance data, deterministic KPIs, budget analysis, data-quality controls and an interactive Streamlit dashboard.
+INSIGHTRA is an insurance and reinsurance intelligence platform prototype. It combines relational finance data, deterministic KPIs, budget analysis, data-quality controls and an interactive Streamlit workspace for portfolio performance, technical profitability and forward-looking risk analysis.
 
 > **Project status:** Interactive MVP in active development. Synthetic data only. This is a learning and portfolio project, not a regulated accounting, actuarial or IFRS 17 calculation engine.
 
@@ -10,10 +10,10 @@ FinOps AI is an AI-enabled finance operations prototype for insurance and reinsu
 - Referential-integrity checks, composite-grain consistency, transaction-to-actual reconciliation, snapshot validation and FX coverage checks.
 - Six synthetic legal entities across three regions, six business lines and 59 monthly periods (January 2022–November 2026).
 - 2,124 monthly actuals, 2,124 budgets, 12,744 dated postings, 2,124 month-end reserve snapshots and 295 period-currency FX rates.
-- Distinct portfolio archetypes and transparent trends: premium growth, claims inflation, expense efficiency, seasonality, catastrophe shocks and differentiated budget attainment.
+- Stochastic market-like dynamics: Markov regimes, autocorrelated entity / business-line volatility, independent revenue and claims movements, catastrophe events, reserve variation, FX shocks and budget forecast error.
 - Multi-currency actuals, budgets, transactions and balance snapshots consolidated to EUR using illustrative period-specific FX rates.
 - Interactive filters for entity, region, business line and reporting period.
-- KPI cards with definitions and eight individual date-filtered trend charts directly beneath them; overview, performance, monthly budget analysis, transaction explorer, controls and data-model tabs.
+- KPI cards with definitions and eight individual date-filtered trend charts directly beneath them; a three-panel black finance workspace: left selection sidebar, central financial cockpit and expandable right-side intelligence panel for forecasting, Monte Carlo, clustering and portfolio insights.
 - Claims, expense and combined ratios, underwriting result/margin, claims paid-to-incurred, reserve-to-incurred, premium-to-revenue and budget variances.
 - Negative-value finance controls and CSV downloads. Actual-versus-budget variances are analysed in the dedicated budget view.
 
@@ -26,7 +26,7 @@ python -m streamlit run app/main.py
 ```
 
 ## Regenerate the synthetic portfolio
-The deterministic generator recreates the CSV files under `data/sample/relational/`:
+The seeded stochastic generator recreates the CSV files under `data/sample/relational/`:
 
 ```bash
 python scripts/generate_synthetic_data.py
@@ -51,7 +51,7 @@ Actuals and budgets share a unique grain: entity + reporting period + business l
 - **US_RE:** catastrophe-exposed portfolio with a property/specialty event in autumn 2024.
 - **SG_RE:** emerging-market expansion with higher growth and initial cost pressure.
 
-Seasonality, deterministic monthly variation, differentiated budget attainment and illustrative FX movements are built into the source data. These are designed scenarios, not historical observations or forecasts.
+Market regimes, stochastic monthly returns, autocorrelation, entity / line-specific volatility, severity shocks, independent budget forecast error and FX volatility are built into the source data. These are designed scenarios, not historical observations or forecasts.
 
 ## KPI definitions
 - Claims ratio = claims incurred / insurance revenue.
@@ -85,7 +85,7 @@ These are simplified portfolio-analysis conventions, not universal statutory or 
 6. [ ] Expanded tests, CI and deployment hardening.
 
 ## Disclaimer
-FinOps AI is a prototype for educational and demonstration purposes. It does not provide accounting, actuarial, legal, tax or investment advice and is not certified for IFRS 17 or regulatory reporting.
+INSIGHTRA is a prototype for educational and demonstration purposes. It does not provide accounting, actuarial, legal, tax or investment advice and is not certified for IFRS 17 or regulatory reporting.
 
 
 ## Transaction-level data
