@@ -163,10 +163,19 @@ except Exception as exc:
 # Three-panel workspace: persistent selection, financial cockpit and intelligence.
 if "intelligence_expanded" not in st.session_state:
     st.session_state.intelligence_expanded = False
-# Widget keys are created by Streamlit on first render; use safe defaults
-# before the widgets exist in session_state (also supports AppTest's first run).
-selection_width = float(st.session_state.get("selection_panel_width", 1.8))
-intelligence_width = float(st.session_state.get("intelligence_panel_width", 3.2))
+
+# Streamlit can retain widget values across reruns/deployments. Migrate stale
+# values before creating the widgets so removed slider stops cannot crash a
+# long-lived browser session (e.g. the former Intelligence width of 3.2).
+selection_width_options = [1.4, 1.6, 1.8, 2.0, 2.2]
+intelligence_width_options = [2.6, 3.0, 3.4, 3.8, 4.2]
+if st.session_state.get("selection_panel_width") not in selection_width_options:
+    st.session_state["selection_panel_width"] = 1.8
+if st.session_state.get("intelligence_panel_width") not in intelligence_width_options:
+    st.session_state["intelligence_panel_width"] = 3.0
+
+selection_width = float(st.session_state["selection_panel_width"])
+intelligence_width = float(st.session_state["intelligence_panel_width"])
 if st.session_state.intelligence_expanded:
     intelligence_width = max(intelligence_width, 4.0)
     selection_width = min(selection_width, 1.8)
@@ -186,14 +195,14 @@ with selection_workspace:
     st.caption("Workspace layout · adjust panel proportions")
     st.select_slider(
         "Selection width",
-        options=[1.4, 1.6, 1.8, 2.0, 2.2],
+        options=selection_width_options,
         value=1.8,
         key="selection_panel_width",
         help="Adjust the left panel width. The layout updates on the next rerun.",
     )
     st.select_slider(
         "Intelligence width",
-        options=[2.6, 3.0, 3.4, 3.8, 4.2],
+        options=intelligence_width_options,
         value=3.0,
         key="intelligence_panel_width",
         help="Adjust the right panel width. Expand Intelligence for a wider analytical workspace.",
