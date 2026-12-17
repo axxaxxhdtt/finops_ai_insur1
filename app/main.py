@@ -65,7 +65,7 @@ st.markdown(
       color: var(--muted); padding: 11px 15px; border-radius: 0; border-bottom: 2px solid transparent;
     }
     [data-testid="stTabs"] button[aria-selected="true"] {
-      color: var(--blue); background: var(--surface); border-bottom: 2px solid var(--blue); font-weight: 600;
+      color: var(--accent); background: var(--surface); border-bottom: 2px solid var(--accent); font-weight: 600;
     }
     [data-testid="stSelectbox"] > div > div, [data-testid="stMultiSelect"] > div > div,
     [data-testid="stDateInput"] > div > div, [data-testid="stTextInput"] > div > div {
@@ -101,7 +101,7 @@ st.markdown(
     }
     .model-name { color: var(--text); font-weight: 600; font-size: .98rem; }
     .model-meta { color: var(--muted); font-size: .76rem; margin-top: 5px; }
-    .model-key { color: var(--blue); font-size: .76rem; margin-top: 10px; }
+    .model-key { color: var(--accent); font-size: .76rem; margin-top: 10px; }
     [data-testid="stVerticalBlockBorderWrapper"] {
       background: linear-gradient(155deg,#171717 0%,#111111 78%);
       border:1px solid #303030; border-top:1px solid #393939;
@@ -921,7 +921,7 @@ with intelligence_workspace, st.container(border=True):
                 forecast_dates = [pd.Timestamp(history["period_end_date"].max()) + pd.offsets.MonthEnd(i) for i in range(1, forecast_horizon + 1)]
                 chart = go.Figure()
                 chart.add_trace(go.Scatter(x=history["period_end_date"], y=history[target_col], name="Actual", line=dict(color="#8b8b8b", width=2)))
-                chart.add_trace(go.Scatter(x=forecast_dates, y=forecast_values, name=scenario, line=dict(color="#5b9cff", width=2, dash="dash")))
+                chart.add_trace(go.Scatter(x=forecast_dates, y=forecast_values, name=scenario, line=dict(color="#16a34a", width=2, dash="dash")))
                 chart.update_layout(
                     height=285, margin=dict(l=54,r=18,t=38,b=48),
                     paper_bgcolor="#101010", plot_bgcolor="#101010",
@@ -972,7 +972,7 @@ with intelligence_workspace, st.container(border=True):
             histogram_data = pd.DataFrame({"terminal_claims_ratio": combined_terminal})
             fig = px.histogram(
                 histogram_data, x="terminal_claims_ratio", nbins=28,
-                name="Simulated outcomes", opacity=.88,
+                opacity=.88,
                 color_discrete_sequence=["#16a34a"],
             )
             for q, label in [(p10,"P10"),(p50,"Median"),(p90,"P90")]:
@@ -1036,8 +1036,7 @@ with intelligence_workspace, st.container(border=True):
                     yaxis=dict(title="Combined ratio",tickformat=".0%",showgrid=True,gridcolor="#292929"),
                     hovermode="closest",
                 )
-                fig.update_traces(marker=dict(line=dict(width=1,color="#111")),hovertemplate=
-                    "<b>%{hovertext}</b><br>Claims ratio: %{x:.1%}<br>Combined ratio: %{y:.1%}<br>Revenue: €%{marker.size:,.0f}<extra></extra>")
+                fig.update_traces(marker=dict(line=dict(width=1,color="#111")) )
                 st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False}, key="intel_cluster_plot")
                 st.dataframe(profile.groupby("cluster", as_index=False).agg(segments=("entity_name","count"), avg_claims_ratio=("claims_ratio","mean"), avg_combined_ratio=("combined_ratio","mean")).round(3), use_container_width=True, hide_index=True)
             except ImportError:
