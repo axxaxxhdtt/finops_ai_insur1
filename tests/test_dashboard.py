@@ -12,7 +12,7 @@ def test_dashboard_script_renders_without_runtime_exceptions():
     app.session_state["intelligence_panel_width"] = 3.2
     app.run()
 
-    assert not app.exception, "\\n".join(
+    assert not app.exception, "\n".join(
         str(exception.message) for exception in app.exception
     )
     assert any("FinOps AI" in str(element.value) for element in app.markdown)
