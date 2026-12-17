@@ -43,7 +43,7 @@ st.markdown(
     [data-testid="stToolbar"] { right: 1rem; }
     [data-testid="stSidebar"] { background: #050505; border-right: 1px solid var(--border); }
     [data-testid="stSidebar"] > div:first-child { background: #050505; }
-    .block-container { padding-top: 1.35rem; padding-bottom: 2.5rem; max-width: 100%; }
+    .block-container { padding-top: 2.5rem; padding-bottom: 2.5rem; max-width: 100%; }
     [data-testid="stHorizontalBlock"] { align-items: flex-start; gap: .75rem; }
     [data-testid="stVerticalBlockBorderWrapper"] { min-width: 0; }
     [data-testid="stSelectSlider"] { margin-bottom: .35rem; }
@@ -76,7 +76,10 @@ st.markdown(
       background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
       padding: 7px 7px 0; box-shadow: 0 2px 10px rgba(0,0,0,.12);
     }
-    .intel-status { color: #777; font-size: .64rem; letter-spacing: .12em; border-bottom: 1px solid #292929; padding: 0 0 9px; margin: 0 0 12px; }
+    .panel-heading { display:flex; align-items:center; gap:12px; margin:0 0 5px; }
+    .panel-icon { width:34px; height:34px; flex:0 0 34px; display:grid; place-items:center; color:#9bbfff; background:#202020; border:1px solid #383838; border-radius:10px; }
+    .panel-heading h3 { margin:0; font-size:1.12rem; }
+    .panel-description { color:#a5a5a5; font-size:.84rem; line-height:1.45; margin:0 0 16px 46px; }
     [data-testid="stColumn"] { min-width: 0; }
     .hero {
       padding: 20px 24px; border-radius: 10px; margin: 0 0 16px;
@@ -134,7 +137,7 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-st.caption("SYNTHETIC INSURANCE PORTFOLIO  ·  EUR CONSOLIDATION  ·  NOT STATUTORY / ACTUARIAL REPORTING")
+
 
 @st.cache_data(show_spinner="Loading and validating finance data...")
 def load_dashboard_data(data_dir: str):
@@ -161,9 +164,6 @@ except Exception as exc:
     st.stop()
 
 # Three-panel workspace: persistent selection, financial cockpit and intelligence.
-if "intelligence_expanded" not in st.session_state:
-    st.session_state.intelligence_expanded = False
-
 # Streamlit can retain widget values across reruns/deployments. Migrate stale
 # values before creating the widgets so removed slider stops cannot crash a
 # long-lived browser session (e.g. the former Intelligence width of 3.2).
@@ -176,9 +176,6 @@ if st.session_state.get("intelligence_panel_width") not in intelligence_width_op
 
 selection_width = float(st.session_state["selection_panel_width"])
 intelligence_width = float(st.session_state["intelligence_panel_width"])
-if st.session_state.intelligence_expanded:
-    intelligence_width = max(intelligence_width, 4.0)
-    selection_width = min(selection_width, 1.8)
 workspace_cols = [
     selection_width,
     max(4.0, 10.0 - selection_width - intelligence_width),
@@ -188,11 +185,11 @@ selection_workspace, centre_workspace, intelligence_workspace = st.columns(
     workspace_cols, gap="small"
 )
 
-with selection_workspace:
-    st.markdown("### 01 · Selection")
-    st.caption("Portfolio scope and reporting context.")
-    st.markdown('<div class="intel-status">PORTFOLIO FILTERS · REPORTING CONTEXT</div>', unsafe_allow_html=True)
-    st.caption("Workspace layout · adjust panel proportions")
+with selection_workspace, st.container(border=True):
+    st.markdown("""
+    <div class="panel-heading"><div class="panel-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10.5" cy="10.5" r="6.5"/><circle cx="10.5" cy="10.5" r="2"/><path d="M15.5 15.5 21 21M10.5 1v3M1 10.5h3"/></svg></div><h3>01 · Selection</h3></div>
+    <div class="panel-description">Define the entities, regions, business lines and reporting period included in every financial view and analytical calculation.</div>
+    """, unsafe_allow_html=True)
     st.select_slider(
         "Selection width",
         options=selection_width_options,
@@ -274,9 +271,11 @@ with selection_workspace:
     st.caption("Daily actuals use dated postings; budgets remain monthly; reserves use month-end snapshots.")
     st.caption("EUR consolidation uses the synthetic period FX table.")
 
-with centre_workspace:
-    st.markdown("### 02 · Financial cockpit")
-    st.caption("Portfolio performance · budget control · transaction lineage")
+with centre_workspace, st.container(border=True):
+    st.markdown("""
+    <div class="panel-heading"><div class="panel-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 20V4M3 20h18"/><rect x="6" y="12" width="3" height="5" rx=".5"/><rect x="11" y="8" width="3" height="9" rx=".5"/><rect x="16" y="5" width="3" height="12" rx=".5"/></svg></div><h3>02 · Financial cockpit</h3></div>
+    <div class="panel-description">Monitor financial performance, technical profitability, budget variances and transaction-level movements using the selected portfolio scope.</div>
+    """, unsafe_allow_html=True)
     # Monthly fact records are selected when their reporting interval overlaps the exact date range.
     selected_periods = period_dim.loc[
         (period_dim["period_start_date"].dt.date <= end_date)
@@ -497,9 +496,6 @@ with centre_workspace:
     
     
     # Permanent right-hand intelligence workspace.
-    if "intelligence_expanded" not in st.session_state:
-        st.session_state.intelligence_expanded = False
-    
     overview, performance, budget, controls, transactions_tab, data_tab = st.tabs(
         ["Overview", "Performance", "Budget analysis", "Controls & closing", "Transaction explorer", "Data model"]
     )
@@ -868,17 +864,11 @@ with centre_workspace:
         
     
 
-with intelligence_workspace:
-    panel_head = st.columns([3, 1])
-    with panel_head[0]:
-        st.markdown("### 03 · Intelligence")
-        st.caption("Forecasting · scenarios · portfolio signals")
-    with panel_head[1]:
-        if st.button("Expand" if not st.session_state.intelligence_expanded else "Contract", key="intel_expand_toggle", use_container_width=True):
-            st.session_state.intelligence_expanded = not st.session_state.intelligence_expanded
-            st.rerun()
-
-    st.markdown('<div class="intel-status">LIVE ANALYSIS CONTEXT · SYNTHETIC PORTFOLIO</div>', unsafe_allow_html=True)
+with intelligence_workspace, st.container(border=True):
+    st.markdown("""
+    <div class="panel-heading"><div class="panel-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 7.5 10.5 16M17 7.5 13.5 16M7 6h10"/></svg></div><h3>03 · Intelligence</h3></div>
+    <div class="panel-description">Apply statistical forecasting, scenario adjustments, Monte Carlo simulation and segmentation to assess potential portfolio outcomes and risk patterns.</div>
+    """, unsafe_allow_html=True)
     intel_monthly = (
         k.groupby(["period_end_date"], as_index=False)
         .agg(revenue=("insurance_revenue_eur", "sum"),
@@ -894,6 +884,7 @@ with intelligence_workspace:
     ) / intel_monthly["revenue"].replace(0, np.nan)
 
     with st.expander("01 · Forecast & scenarios", expanded=True):
+        st.markdown("Uses historical monthly KPI observations and lagged values to estimate future performance. Select a target metric, forecast horizon and scenario adjustment to compare the projected path with reported results.")
         forecast_metric = st.selectbox(
             "Target KPI", ["Revenue", "Claims ratio", "Combined ratio", "Underwriting result"],
             key="intel_forecast_metric",
@@ -968,6 +959,7 @@ with intelligence_workspace:
         st.caption("The scenario overlay is a transparent deterministic adjustment to the model output; it is not a separately trained stress model.")
 
     with st.expander("02 · Monte Carlo simulation", expanded=False):
+        st.markdown("Resamples historical monthly revenue growth and claims-ratio movements to generate a range of possible outcomes. The percentile values summarize the simulated distribution at the end of the selected horizon.")
         paths = st.select_slider("Simulation paths", options=[250, 500, 1000, 2000], value=500, key="intel_paths")
         mc_horizon = st.select_slider("Simulation horizon (months)", options=[3, 6, 9, 12], value=6, key="intel_mc_horizon")
         shock = st.slider("Claims severity shock", min_value=0.0, max_value=20.0, value=5.0, step=0.5, key="intel_claims_shock")
@@ -998,6 +990,7 @@ with intelligence_workspace:
             st.info("Insufficient monthly observations for an empirical Monte Carlo simulation.")
 
     with st.expander("03 · Clustering", expanded=False):
+        st.markdown("Groups entity and business-line profiles by scale, claims ratio, combined ratio and operating-cost ratio. Features are standardized before K-means assigns comparable portfolio segments.")
         clusters = st.select_slider("Number of clusters", options=[2, 3, 4, 5], value=3, key="intel_clusters")
         profile = filtered.groupby(["entity_name", "business_line_name"], as_index=False).agg(
             revenue=("insurance_revenue_eur", "sum"),
@@ -1025,29 +1018,3 @@ with intelligence_workspace:
                 st.warning("Install scikit-learn to enable K-means clustering.")
         else:
             st.info("Not enough distinct entity / business-line profiles for the selected number of clusters.")
-
-    with st.expander("04 · Market intelligence & insights", expanded=False):
-        latest = intel_monthly.iloc[-1]
-        previous = intel_monthly.iloc[-2] if len(intel_monthly) > 1 else latest
-        revenue_change = latest["revenue"] / previous["revenue"] - 1 if previous["revenue"] else 0
-        ratio_change = latest["claims_ratio"] - previous["claims_ratio"]
-        hist_growth = intel_monthly["revenue"].pct_change().dropna()
-        vol = float(hist_growth.std()) if len(hist_growth) > 2 else 0.0
-        regime = "Expansion" if revenue_change > 0.01 and latest["claims_ratio"] <= intel_monthly["claims_ratio"].median() else "Cost pressure" if latest["claims_ratio"] > intel_monthly["claims_ratio"].quantile(.75) else "Contraction / volatility" if revenue_change < -0.01 else "Balanced"
-        st.markdown(f"**Current portfolio regime: {regime}**")
-        st.caption(f"Latest monthly revenue movement: {revenue_change:+.1%} · Claims-ratio movement: {ratio_change:+.1%} · Revenue volatility: {vol:.1%}")
-        if ratio_change > .025:
-            st.warning("Claims ratio deteriorated materially versus the prior month. Review severity, mix and large-loss development.")
-        elif ratio_change < -.025:
-            st.success("Claims ratio improved materially versus the prior month.")
-        else:
-            st.info("No material one-month claims-ratio movement detected.")
-        entity_insights = k.groupby("entity_name", as_index=False).agg(
-            revenue=("insurance_revenue_eur","sum"), claims=("claims_incurred_eur","sum"),
-            expenses=("total_expenses","sum"), result=("underwriting_result","sum"))
-        entity_insights["combined_ratio"] = (entity_insights["claims"] + entity_insights["expenses"]) / entity_insights["revenue"].replace(0, np.nan)
-        worst = entity_insights.sort_values("combined_ratio", ascending=False).head(2)
-        st.markdown("**Highest combined-ratio entities in current scope**")
-        st.dataframe(worst[["entity_name","combined_ratio","result"]].style.format({"combined_ratio":"{:.1%}","result":"€{:,.0f}"}), use_container_width=True, hide_index=True)
-        st.caption("Market regime and insights are derived from the selected synthetic portfolio only. No external market data is connected.")
-
