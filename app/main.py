@@ -237,8 +237,12 @@ with selection_workspace, st.container(border=True):
     if map_points:
         point_index = map_points[-1].get("point_index")
         if point_index is not None and 0 <= point_index < len(region_map_data):
-            chosen_region = region_map_data.iloc[point_index]["region"]
-            st.session_state["region_filter"] = [chosen_region]
+            if st.session_state.get("last_region_map_point") != point_index:
+                chosen_region = region_map_data.iloc[point_index]["region"]
+                st.session_state["region_filter"] = [chosen_region]
+                st.session_state["last_region_map_point"] = point_index
+    else:
+        st.session_state["last_region_map_point"] = None
     regions = st.multiselect(
         "Region · select on map or use list", region_values,
         default=region_values, key="region_filter",
