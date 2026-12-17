@@ -1,7 +1,7 @@
 # INSIGHTRA
-### Intelligent Finance Operations & Transformation Platform
+### Insurance & Reinsurance Intelligence Platform
 
-FinOps AI is an AI-enabled finance operations prototype for insurance and reinsurance. It combines relational finance data, deterministic KPIs, budget analysis, data-quality controls and an interactive Streamlit dashboard.
+INSIGHTRA is an insurance and reinsurance intelligence platform prototype. It combines relational finance data, deterministic KPIs, budget analysis, data-quality controls and an interactive Streamlit workspace for portfolio performance, technical profitability and forward-looking risk analysis.
 
 > **Project status:** Interactive MVP in active development. Synthetic data only. This is a learning and portfolio project, not a regulated accounting, actuarial or IFRS 17 calculation engine.
 
