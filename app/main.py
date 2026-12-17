@@ -836,7 +836,7 @@ with intelligence_workspace:
 
     st.markdown('<div class="intel-status">LIVE ANALYSIS CONTEXT · SYNTHETIC PORTFOLIO</div>', unsafe_allow_html=True)
     intel_monthly = (
-        filtered.groupby(["period_end_date"], as_index=False)
+        k.groupby(["period_end_date"], as_index=False)
         .agg(revenue=("insurance_revenue_eur", "sum"),
              claims=("claims_incurred_eur", "sum"),
              acquisition=("acquisition_costs_eur", "sum"),
@@ -998,7 +998,7 @@ with intelligence_workspace:
             st.success("Claims ratio improved materially versus the prior month.")
         else:
             st.info("No material one-month claims-ratio movement detected.")
-        entity_insights = filtered.groupby("entity_name", as_index=False).agg(
+        entity_insights = k.groupby("entity_name", as_index=False).agg(
             revenue=("insurance_revenue_eur","sum"), claims=("claims_incurred_eur","sum"),
             expenses=("total_expenses","sum"), result=("underwriting_result","sum"))
         entity_insights["combined_ratio"] = (entity_insights["claims"] + entity_insights["expenses"]) / entity_insights["revenue"].replace(0, np.nan)
