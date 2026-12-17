@@ -51,9 +51,9 @@ st.markdown(
     p, label, [data-testid="stMarkdownContainer"] { color: var(--text); }
     [data-testid="stCaptionContainer"], .stCaption { color: var(--muted) !important; }
     [data-testid="stMetric"] { background: transparent; border: 0; padding: 0; min-height: 0; }
-    [data-testid="stMetricLabel"] { color: var(--muted) !important; font-size: .76rem; }
+    [data-testid="stMetricLabel"] { color: var(--muted) !important; font-size: .82rem; }
     [data-testid="stMetricValue"] { color: var(--text) !important; font-size: 1.55rem !important; font-weight: 650; }
-    [data-testid="stMetricDelta"] { font-size: .76rem; }
+    [data-testid="stMetricDelta"] { font-size: .82rem; }
     [data-testid="stTabs"] [role="tablist"] {
       gap: 3px; background: var(--surface); padding: 0 8px;
       border: 1px solid var(--border); border-radius: 9px 9px 0 0;
@@ -78,7 +78,7 @@ st.markdown(
     }
     .panel-heading { display:flex; align-items:center; gap:12px; margin:0 0 5px; }
     .panel-icon { width:34px; height:34px; flex:0 0 34px; display:grid; place-items:center; color:#9bbfff; background:#202020; border:1px solid #383838; border-radius:10px; }
-    .panel-heading h3 { margin:0; font-size:1.12rem; }
+    .panel-heading h3 { margin:0; font-size:1.22rem; }
     .panel-description { color:#a5a5a5; font-size:.84rem; line-height:1.45; margin:0 0 16px 46px; }
     [data-testid="stColumn"] { min-width: 0; }
     .hero {
@@ -88,7 +88,7 @@ st.markdown(
       box-shadow: 0 4px 18px rgba(0,0,0,.18);
     }
     .hero-kicker { color: var(--blue); text-transform: uppercase; letter-spacing: .09em; font-size: .70rem; font-weight: 700; }
-    .hero-title { font-size: 2.1rem; font-weight: 650; color: var(--text); margin: 4px 0; }
+    .hero-title { font-size: 2.3rem; font-weight: 650; color: var(--text); margin: 4px 0; }
     .hero-sub { color: var(--muted); font-size: .94rem; }
     .section-note { color: var(--muted); font-size: .84rem; margin-top: -.25rem; }
     .model-card {
@@ -99,10 +99,10 @@ st.markdown(
     .model-meta { color: var(--muted); font-size: .76rem; margin-top: 5px; }
     .model-key { color: var(--blue); font-size: .76rem; margin-top: 10px; }
     [data-testid="stVerticalBlockBorderWrapper"] {
-      background: linear-gradient(160deg, #151515 0%, #0c0c0c 100%);
-      border: 1px solid #303030; border-top: 1px solid rgba(91,156,255,.38);
-      border-radius: 10px; padding: 13px 14px 10px; min-height: 222px;
-      box-shadow: 0 5px 16px rgba(0,0,0,.16);
+      background: linear-gradient(160deg, #1b1b1b 0%, #141414 100%);
+      border: 1px solid #383838; border-top: 1px solid #414141;
+      border-radius: 11px; padding: 15px 16px 12px; min-height: 222px;
+      box-shadow: 0 5px 18px rgba(0,0,0,.24);
     }
     [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stMetricLabel"] { font-size: .75rem; }
     [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stMetricValue"] { font-size: 1.48rem !important; }
@@ -163,26 +163,9 @@ except Exception as exc:
     st.error(f"Unable to load relational finance model: {exc}")
     st.stop()
 
-# Three-panel workspace: persistent selection, financial cockpit and intelligence.
-# Streamlit can retain widget values across reruns/deployments. Migrate stale
-# values before creating the widgets so removed slider stops cannot crash a
-# long-lived browser session (e.g. the former Intelligence width of 3.2).
-selection_width_options = [1.4, 1.6, 1.8, 2.0, 2.2]
-intelligence_width_options = [2.6, 3.0, 3.4, 3.8, 4.2]
-if st.session_state.get("selection_panel_width") not in selection_width_options:
-    st.session_state["selection_panel_width"] = 1.8
-if st.session_state.get("intelligence_panel_width") not in intelligence_width_options:
-    st.session_state["intelligence_panel_width"] = 3.0
-
-selection_width = float(st.session_state["selection_panel_width"])
-intelligence_width = float(st.session_state["intelligence_panel_width"])
-workspace_cols = [
-    selection_width,
-    max(4.0, 10.0 - selection_width - intelligence_width),
-    intelligence_width,
-]
+# Three-panel workspace with fixed proportions.
 selection_workspace, centre_workspace, intelligence_workspace = st.columns(
-    workspace_cols, gap="small"
+    [2.2, 5.2, 2.6], gap="small"
 )
 
 with selection_workspace, st.container(border=True):
@@ -190,22 +173,6 @@ with selection_workspace, st.container(border=True):
     <div class="panel-heading"><div class="panel-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10.5" cy="10.5" r="6.5"/><circle cx="10.5" cy="10.5" r="2"/><path d="M15.5 15.5 21 21M10.5 1v3M1 10.5h3"/></svg></div><h3>01 · Selection</h3></div>
     <div class="panel-description">Define the entities, regions, business lines and reporting period included in every financial view and analytical calculation.</div>
     """, unsafe_allow_html=True)
-    st.select_slider(
-        "Selection width",
-        options=selection_width_options,
-        value=1.8,
-        key="selection_panel_width",
-        help="Adjust the left panel width. The layout updates on the next rerun.",
-    )
-    st.select_slider(
-        "Intelligence width",
-        options=intelligence_width_options,
-        value=3.0,
-        key="intelligence_panel_width",
-        help="Adjust the right panel width. Expand Intelligence for a wider analytical workspace.",
-    )
-    st.divider()
-
     # Global filters
     st.markdown("#### Portfolio")
     entities = st.multiselect(
