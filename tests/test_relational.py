@@ -89,7 +89,12 @@ def test_full_synthetic_dataset_and_balance_snapshots_reconcile():
 
     snapshots = build_balance_snapshot_model(tables)
     assert "daily_budget_phasing" not in tables
-    assert len(snapshots) == len(tables["actuals"]) == 72
+    assert len(tables["entities"]) == 6
+    assert len(tables["business_lines"]) == 6
+    assert len(tables["periods"]) == 59
+    assert len(tables["actuals"]) == len(tables["budgets"]) == 2_124
+    assert len(tables["transactions"]) == 12_744
+    assert len(snapshots) == len(tables["actuals"]) == 2_124
 
 
 def test_streamlit_app_has_valid_python_syntax():

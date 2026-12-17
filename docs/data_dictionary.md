@@ -3,8 +3,8 @@
 All records are synthetic. CSV files are normalized into dimensions, monthly actuals, budgets, exchange rates and transaction-level postings. IDs are stable technical keys.
 
 ## Dimensions
-- `entities.csv`: `entity_id` (PK), entity_name, country, region, currency (functional currency).
-- `business_lines.csv`: `business_line_id` (PK), business_line_name, segment.
+- `entities.csv`: `entity_id` (PK), entity_name, country, region, currency (functional currency), portfolio_archetype, market_maturity. Six entities across Europe, North America and Asia Pacific.
+- `business_lines.csv`: `business_line_id` (PK), business_line_name, segment. Six lines: Property, Life, Motor, Health, Casualty and Specialty.
 - `reporting_periods.csv`: `period_id` (PK, YYYY-MM), fiscal_year, quarter, month, close_status.
 - `fx_rates.csv`: `fx_rate_id` (PK), period_id (FK), currency, rate_to_eur, source. The composite business key is period_id + currency. rate_to_eur means EUR per one unit of source currency.
 
@@ -18,6 +18,9 @@ Actuals and budgets have a unique grain of entity_id + period_id + business_line
 - `balance_snapshots.csv`: `snapshot_id` (PK), actual_id (FK), entity_id, period_id, business_line_id, snapshot_date, metric, amount_local, currency, source. Contains month-end technical-reserve balances. These are point-in-time stocks and must not be summed across dates.
 
 Transactions inherit currency from the entity and are translated using period-specific FX rates. `amount_local` is a positive gross line amount; `dr_cr` identifies debit or credit. Signed amount fields are debit-positive / credit-negative analytical fields, not proof of a balanced general ledger. Daily flow reporting aggregates postings by `posting_date`; budget comparison is available only at monthly reporting-period grain; no daily budget is estimated or prorated. Technical reserves use the latest available month-end snapshot on or before the selected end date, not daily transaction sums.
+
+## Synthetic scenario design
+Six entity archetypes and six business lines are modelled over 59 months. Revenue growth differs by entity and line; claims severity trends upward at different rates; acquisition and operating-cost ratios evolve by entity; monthly seasonality is applied; and selected property/specialty loss events create visible shocks. Budget attainment and claims-cost overruns also differ by entity. The deterministic generator is `scripts/generate_synthetic_data.py`. These scenarios are illustrative, not empirical market history.
 
 ## KPI catalogue
 - Claims ratio = claims incurred / insurance revenue.

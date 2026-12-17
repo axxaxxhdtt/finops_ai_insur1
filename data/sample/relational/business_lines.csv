@@ -3,3 +3,5 @@ PROP,Property,Non-life
 LIFE,Life,Life
 MOTOR,Motor,Non-life
 HEALTH,Health,Health
+CASUALTY,Casualty,Non-life
+SPECIALTY,Specialty,Non-life

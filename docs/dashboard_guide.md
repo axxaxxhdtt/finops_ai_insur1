@@ -1,5 +1,8 @@
 # FinOps AI dashboard guide
 
+## Portfolio coverage and scenarios
+The sample portfolio spans January 2022–November 2026 and includes six entities, six business lines and three regions. Entity profiles intentionally differ: resilient reinsurer, claims-cost pressure, operational turnaround, growth specialist, catastrophe exposed and emerging-market expansion. Revenue growth, claims inflation, cost efficiency, seasonality, loss events and budget attainment should be visible in the KPI trends and entity/business-line filters. All scenario drivers are synthetic.
+
 ## Global reporting window
 
 Choose the reporting window in the sidebar using one of three levels:
