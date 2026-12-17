@@ -1,4 +1,4 @@
-"""Interactive Streamlit dashboard for FinOps AI."""
+"""Interactive Streamlit dashboard for INSIGHTRA."""
 from pathlib import Path
 import sys
 
@@ -21,7 +21,7 @@ from finops.finance.kpis import calculate_kpis
 from finops.automation.controls import detect_exceptions
 
 st.set_page_config(
-    page_title="FinOps AI | Insurance Finance Intelligence",
+    page_title="INSIGHTRA | Insurance & Reinsurance Intelligence",
     page_icon="◈",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -150,8 +150,8 @@ st.markdown(
 st.markdown(
     """
     <div class="hero">
-      <div class="hero-title">FinOps AI</div>
-      <div class="hero-sub">Intelligent Finance Operations &amp; Transformation Platform</div>
+      <div class="hero-title">INSIGHTRA</div>
+      <div class="hero-sub">Insurance &amp; Reinsurance Intelligence Platform</div>
       <div class="hero-description">A connected finance workspace for insurance and reinsurance — bringing portfolio performance, technical results and forward-looking risk analysis into one decision environment.</div>
     </div>
     """,
@@ -706,7 +706,7 @@ with centre_workspace, st.container(border=True):
             )
             st.download_button(
                 "Download exceptions CSV", exceptions.to_csv(index=False),
-                "finops_ai_exceptions.csv", "text/csv",
+                "insightra_exceptions.csv", "text/csv",
             )
         st.caption(
             "Controls run on monthly fact records for reporting periods overlapping the selected window. "
@@ -800,7 +800,7 @@ with centre_workspace, st.container(border=True):
                     "source_system", "journal_status",
                 ]
                 st.dataframe(display_tx[columns], use_container_width=True, hide_index=True)
-                st.download_button("Download transaction detail", display_tx[columns].to_csv(index=False), "finops_ai_transactions.csv", "text/csv")
+                st.download_button("Download transaction detail", display_tx[columns].to_csv(index=False), "insightra_transactions.csv", "text/csv")
         st.caption("Amounts are positive gross line values; D/C indicates debit or credit. Signed amount is debit-positive and credit-negative. Illustrative subledger-style records, not a balanced general ledger.")
     
     with data_tab:
@@ -894,14 +894,14 @@ with centre_workspace, st.container(border=True):
             st.dataframe(display_model, use_container_width=True, hide_index=True)
             st.download_button(
                 "Download filtered finance model", display_model.to_csv(index=False),
-                "finops_ai_filtered_model.csv", "text/csv",
+                "insightra_filtered_finance_model.csv", "text/csv",
             )
         with st.expander("Inspect source tables", expanded=False):
             source_table = st.selectbox("Source table", preferred_order, key="model_source_table")
             st.dataframe(tables[source_table], use_container_width=True, hide_index=True)
             st.download_button(
                 "Download selected source table", tables[source_table].to_csv(index=False),
-                f"finops_ai_{source_table}.csv", "text/csv",
+                f"insightra_{source_table}.csv", "text/csv",
             )
     
     st.caption(
