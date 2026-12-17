@@ -1,4 +1,4 @@
-# FinOps AI
+# INSIGHTRA
 ### Intelligent Finance Operations & Transformation Platform
 
 FinOps AI is an AI-enabled finance operations prototype for insurance and reinsurance. It combines relational finance data, deterministic KPIs, budget analysis, data-quality controls and an interactive Streamlit dashboard.
@@ -85,7 +85,7 @@ These are simplified portfolio-analysis conventions, not universal statutory or 
 6. [ ] Expanded tests, CI and deployment hardening.
 
 ## Disclaimer
-FinOps AI is a prototype for educational and demonstration purposes. It does not provide accounting, actuarial, legal, tax or investment advice and is not certified for IFRS 17 or regulatory reporting.
+INSIGHTRA is a prototype for educational and demonstration purposes. It does not provide accounting, actuarial, legal, tax or investment advice and is not certified for IFRS 17 or regulatory reporting.
 
 
 ## Transaction-level data
