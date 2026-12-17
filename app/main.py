@@ -163,8 +163,10 @@ except Exception as exc:
 # Three-panel workspace: persistent selection, financial cockpit and intelligence.
 if "intelligence_expanded" not in st.session_state:
     st.session_state.intelligence_expanded = False
-selection_width = float(st.session_state.selection_panel_width)
-intelligence_width = float(st.session_state.intelligence_panel_width)
+# Widget keys are created by Streamlit on first render; use safe defaults
+# before the widgets exist in session_state (also supports AppTest's first run).
+selection_width = float(st.session_state.get("selection_panel_width", 1.8))
+intelligence_width = float(st.session_state.get("intelligence_panel_width", 3.2))
 if st.session_state.intelligence_expanded:
     intelligence_width = max(intelligence_width, 4.0)
     selection_width = min(selection_width, 1.8)
