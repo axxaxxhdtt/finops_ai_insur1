@@ -32,12 +32,15 @@ st.markdown(
     """
     <style>
     :root {
-      --bg: #000000; --surface: #101010; --surface-raised: #181818;
-      --blue: #5b9cff; --blue-soft: rgba(91,156,255,.13);
-      --text: #f1f1f1; --muted: #999999; --border: #292929;
-      --green: #2ecc8a; --red: #ff6b75;
+      --bg: #050505; --surface: #111111; --surface-raised: #191919;
+      --accent: #16a34a; --accent-soft: rgba(22,163,74,.12);
+      --text: #f3f3f3; --muted: #a4a4a4; --border: #303030;
+      --green: #16a34a; --red: #f07178;
     }
-    html, body, [class*="css"] { font-family: "72", "Arial", sans-serif; color: var(--text); }
+    html, body, [class*="css"] { font-family: "72", "Arial", sans-serif; color: var(--text); font-size: 16px; }
+    .stApp, .stApp p, .stApp label, .stApp input, .stApp textarea, .stApp [data-testid="stMarkdownContainer"] { font-size: 1rem; }
+    .stApp [data-testid="stWidgetLabel"] p, .stApp [data-testid="stWidgetLabel"] label { font-size: .94rem !important; }
+    .stApp [data-testid="stCaptionContainer"], .stApp .stCaption { font-size: .84rem !important; }
     .stApp { background: var(--bg); color: var(--text); }
     [data-testid="stHeader"] { background: rgba(0,0,0,.98); border-bottom: 1px solid var(--border); }
     [data-testid="stToolbar"] { right: 1rem; }
@@ -51,9 +54,9 @@ st.markdown(
     p, label, [data-testid="stMarkdownContainer"] { color: var(--text); }
     [data-testid="stCaptionContainer"], .stCaption { color: var(--muted) !important; }
     [data-testid="stMetric"] { background: transparent; border: 0; padding: 0; min-height: 0; }
-    [data-testid="stMetricLabel"] { color: var(--muted) !important; font-size: .82rem; }
-    [data-testid="stMetricValue"] { color: var(--text) !important; font-size: 1.55rem !important; font-weight: 650; }
-    [data-testid="stMetricDelta"] { font-size: .82rem; }
+    [data-testid="stMetricLabel"] { color: var(--muted) !important; font-size: .88rem !important; }
+    [data-testid="stMetricValue"] { color: var(--text) !important; font-size: 1.72rem !important; font-weight: 650; }
+    [data-testid="stMetricDelta"] { font-size: .88rem !important; }
     [data-testid="stTabs"] [role="tablist"] {
       gap: 3px; background: var(--surface); padding: 0 8px;
       border: 1px solid var(--border); border-radius: 9px 9px 0 0;
@@ -76,20 +79,21 @@ st.markdown(
       background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
       padding: 7px 7px 0; box-shadow: 0 2px 10px rgba(0,0,0,.12);
     }
-    .panel-heading { display:flex; align-items:center; gap:12px; margin:0 0 5px; }
-    .panel-icon { width:34px; height:34px; flex:0 0 34px; display:grid; place-items:center; color:#9bbfff; background:#202020; border:1px solid #383838; border-radius:10px; }
-    .panel-heading h3 { margin:0; font-size:1.22rem; }
-    .panel-description { color:#a5a5a5; font-size:.84rem; line-height:1.45; margin:0 0 16px 46px; }
+    .panel-heading { display:flex; align-items:center; gap:10px; margin:0 0 8px; }
+    .panel-icon { width:25px; height:25px; flex:0 0 25px; display:grid; place-items:center; color:#a0a0a0; background:transparent; border:0; border-radius:0; }
+    .panel-icon svg { width:22px; height:22px; }
+    .panel-heading h3 { margin:0; font-size:1.34rem !important; letter-spacing:-.025em; }
+    .panel-description { color:#b0b0b0; font-size:.91rem; line-height:1.5; margin:0 0 18px 35px; }
     [data-testid="stColumn"] { min-width: 0; }
     .hero {
-      padding: 20px 24px; border-radius: 10px; margin: 0 0 16px;
-      background: linear-gradient(115deg, #080808 0%, #101010 68%, #080808 100%);
-      border: 1px solid var(--border); border-left: 3px solid var(--blue);
-      box-shadow: 0 4px 18px rgba(0,0,0,.18);
+      position:relative; overflow:hidden; padding:24px 30px 22px; border-radius:12px; margin:0 0 18px;
+      background: radial-gradient(ellipse at 86% 12%, rgba(22,163,74,.10), transparent 34%), linear-gradient(115deg,#101010 0%,#0b0b0b 58%,#101010 100%);
+      border:1px solid #303030; box-shadow:0 10px 32px rgba(0,0,0,.28);
     }
-    .hero-kicker { color: var(--blue); text-transform: uppercase; letter-spacing: .09em; font-size: .70rem; font-weight: 700; }
-    .hero-title { font-size: 2.3rem; font-weight: 650; color: var(--text); margin: 4px 0; }
-    .hero-sub { color: var(--muted); font-size: .94rem; }
+    .hero:after { content:""; position:absolute; right:28px; top:22px; width:76px; height:76px; border:1px solid rgba(22,163,74,.24); border-radius:50%; box-shadow:0 0 0 12px rgba(22,163,74,.035),0 0 0 25px rgba(22,163,74,.02); }
+    .hero-title { font-size:2.65rem; line-height:1.05; font-weight:680; letter-spacing:-.045em; color:var(--text); margin:0 0 7px; }
+    .hero-sub { color:#c0c0c0; font-size:1.04rem; font-weight:500; }
+    .hero-description { color:#929292; font-size:.91rem; line-height:1.5; max-width:860px; margin-top:10px; }
     .section-note { color: var(--muted); font-size: .84rem; margin-top: -.25rem; }
     .model-card {
       background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
@@ -99,13 +103,13 @@ st.markdown(
     .model-meta { color: var(--muted); font-size: .76rem; margin-top: 5px; }
     .model-key { color: var(--blue); font-size: .76rem; margin-top: 10px; }
     [data-testid="stVerticalBlockBorderWrapper"] {
-      background: linear-gradient(160deg, #1b1b1b 0%, #141414 100%);
-      border: 1px solid #383838; border-top: 1px solid #414141;
-      border-radius: 11px; padding: 15px 16px 12px; min-height: 222px;
-      box-shadow: 0 5px 18px rgba(0,0,0,.24);
+      background: linear-gradient(155deg,#171717 0%,#111111 78%);
+      border:1px solid #303030; border-top:1px solid #393939;
+      border-radius:12px; padding:18px 18px 15px; min-height:222px;
+      box-shadow:0 7px 22px rgba(0,0,0,.28);
     }
-    [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stMetricLabel"] { font-size: .75rem; }
-    [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stMetricValue"] { font-size: 1.48rem !important; }
+    [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stMetricLabel"] { font-size:.86rem !important; }
+    [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stMetricValue"] { font-size:1.62rem !important; }
     [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stPlotlyChart"] {
       border: 0; box-shadow: none; background: transparent; padding: 0; margin: -3px 0 -2px;
     }
@@ -119,7 +123,11 @@ st.markdown(
     }
     [data-testid="stAlert"] { border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
     [data-testid="stSidebar"] [data-testid="stAlert"] { background: #151515; }
-    [data-testid="stExpander"] { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+    [data-testid="stExpander"] { background:#101010; border:1px solid #303030; border-radius:10px; }
+    [data-testid="stExpander"] summary { padding:10px 12px; font-size:.98rem !important; font-weight:600; }
+    [data-testid="stExpander"] details[open] > summary { color:#f3f3f3; border-bottom:1px solid #292929; }
+    [data-testid="stTabs"] button[role="tab"] { font-size:.94rem !important; }
+    [data-testid="stPlotlyChart"] { background:#101010; }
     div[data-testid="stVerticalBlock"] > div:has(> [data-testid="stHorizontalBlock"]) { min-width: 0; }
     hr { border-color: var(--border); }
     </style>
@@ -130,9 +138,9 @@ st.markdown(
 st.markdown(
     """
     <div class="hero">
-      <div class="hero-kicker">Insurance &amp; Reinsurance · Finance Intelligence</div>
       <div class="hero-title">FinOps AI</div>
       <div class="hero-sub">Intelligent Finance Operations &amp; Transformation Platform</div>
+      <div class="hero-description">A connected finance workspace for insurance and reinsurance — bringing portfolio performance, technical results and forward-looking risk analysis into one decision environment.</div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -165,7 +173,7 @@ except Exception as exc:
 
 # Three-panel workspace with fixed proportions.
 selection_workspace, centre_workspace, intelligence_workspace = st.columns(
-    [2.2, 5.2, 2.6], gap="small"
+    [1.6, 5.0, 3.4], gap="small"
 )
 
 with selection_workspace, st.container(border=True):
@@ -914,7 +922,19 @@ with intelligence_workspace, st.container(border=True):
                 chart = go.Figure()
                 chart.add_trace(go.Scatter(x=history["period_end_date"], y=history[target_col], name="Actual", line=dict(color="#8b8b8b", width=2)))
                 chart.add_trace(go.Scatter(x=forecast_dates, y=forecast_values, name=scenario, line=dict(color="#5b9cff", width=2, dash="dash")))
-                chart.update_layout(height=235, margin=dict(l=4,r=4,t=18,b=4), paper_bgcolor="#101010", plot_bgcolor="#101010", font_color="#eeeeee", legend=dict(orientation="h",y=1.12), showlegend=True)
+                chart.update_layout(
+                    height=285, margin=dict(l=54,r=18,t=38,b=48),
+                    paper_bgcolor="#101010", plot_bgcolor="#101010",
+                    font=dict(color="#d5d5d5",size=12),
+                    legend=dict(title="Series",orientation="h",y=1.16,x=0,
+                                bgcolor="rgba(0,0,0,0)",font=dict(size=11)),
+                    xaxis=dict(title="Reporting month",showgrid=False,showline=True,linecolor="#444",
+                               tickformat="%b %y",automargin=True),
+                    yaxis=dict(title=forecast_metric,showgrid=True,gridcolor="#292929",
+                               zeroline=False,automargin=True),
+                    hovermode="x unified",
+                )
+                chart.update_traces(hovertemplate="%{x|%b %Y}<br>%{fullData.name}: %{y:,.3f}<extra></extra>")
                 st.plotly_chart(chart, use_container_width=True, config={"displayModeBar": False}, key="intel_forecast_plot")
                 if validation_mae is not None:
                     st.metric("Chronological holdout MAE", f"{validation_mae:,.3f}")
@@ -949,8 +969,26 @@ with intelligence_workspace, st.container(border=True):
             mc_cols[0].metric("P10 claims ratio", f"{p10:.1%}")
             mc_cols[1].metric("Median", f"{p50:.1%}")
             mc_cols[2].metric("P90", f"{p90:.1%}")
-            fig = px.histogram(pd.DataFrame({"terminal_claims_ratio": combined_terminal}), x="terminal_claims_ratio", nbins=28)
-            fig.update_layout(height=190, margin=dict(l=4,r=4,t=10,b=4), paper_bgcolor="#101010", plot_bgcolor="#101010", font_color="#eeeeee", showlegend=False)
+            histogram_data = pd.DataFrame({"terminal_claims_ratio": combined_terminal})
+            fig = px.histogram(
+                histogram_data, x="terminal_claims_ratio", nbins=28,
+                name="Simulated outcomes", opacity=.88,
+                color_discrete_sequence=["#16a34a"],
+            )
+            for q, label in [(p10,"P10"),(p50,"Median"),(p90,"P90")]:
+                fig.add_vline(x=q,line_dash="dash" if label != "Median" else "solid",
+                              line_color="#e5e5e5" if label == "Median" else "#8a8a8a",
+                              annotation_text=f"{label} {q:.1%}",annotation_position="top")
+            fig.update_layout(
+                height=255,margin=dict(l=52,r=14,t=46,b=48),
+                paper_bgcolor="#101010",plot_bgcolor="#101010",
+                font=dict(color="#d5d5d5",size=12),
+                showlegend=True,legend=dict(title="Distribution",orientation="h",y=1.18,x=0),
+                xaxis=dict(title="Claims ratio at horizon end",tickformat=".0%",showgrid=True,gridcolor="#292929"),
+                yaxis=dict(title="Simulation count",showgrid=True,gridcolor="#292929"),
+                bargap=.08,
+            )
+            fig.update_traces(hovertemplate="Claims ratio: %{x:.1%}<br>Simulations: %{y}<extra></extra>")
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False}, key="intel_mc_hist")
             st.caption(f"Empirical bootstrap from {len(growth)} historical monthly changes. Shock is distributed evenly over the selected horizon; percentiles are not confidence intervals.")
         else:
@@ -977,8 +1015,29 @@ with intelligence_workspace, st.container(border=True):
                 scaled = StandardScaler().fit_transform(np.log1p(profile[["revenue"]]).join(profile[feature_cols[1:]]))
                 km = KMeans(n_clusters=clusters, n_init=15, random_state=42)
                 profile["cluster"] = km.fit_predict(scaled).astype(str)
-                fig = px.scatter(profile, x="claims_ratio", y="combined_ratio", color="cluster", size="revenue", hover_name="entity_name", hover_data=["business_line_name", "opex_ratio"], title="Portfolio risk / profitability clusters")
-                fig.update_layout(height=235, margin=dict(l=4,r=4,t=30,b=4), paper_bgcolor="#101010", plot_bgcolor="#101010", font_color="#eeeeee")
+                profile["cluster_label"] = "Cluster " + (profile["cluster"].astype(int) + 1).astype(str)
+                fig = px.scatter(
+                    profile,x="claims_ratio",y="combined_ratio",color="cluster_label",
+                    size="revenue",hover_name="entity_name",
+                    hover_data={"business_line_name":True,"opex_ratio":":.1%","revenue":":,.0f","cluster":False},
+                    color_discrete_sequence=["#16a34a","#9a9a9a","#d6a85b","#6c9bcf","#bb82b8"],
+                    size_max=34,
+                )
+                fig.add_hline(y=1.0,line_dash="dot",line_color="#777",
+                              annotation_text="100% combined ratio",annotation_position="top left")
+                fig.update_layout(
+                    title=dict(text="Portfolio risk & profitability map",x=0,font=dict(size=14)),
+                    height=310,margin=dict(l=58,r=18,t=54,b=54),
+                    paper_bgcolor="#101010",plot_bgcolor="#101010",
+                    font=dict(color="#d5d5d5",size=12),
+                    legend=dict(title="K-means segment",orientation="h",y=1.17,x=0,
+                                bgcolor="rgba(0,0,0,0)"),
+                    xaxis=dict(title="Claims ratio",tickformat=".0%",showgrid=True,gridcolor="#292929"),
+                    yaxis=dict(title="Combined ratio",tickformat=".0%",showgrid=True,gridcolor="#292929"),
+                    hovermode="closest",
+                )
+                fig.update_traces(marker=dict(line=dict(width=1,color="#111")),hovertemplate=
+                    "<b>%{hovertext}</b><br>Claims ratio: %{x:.1%}<br>Combined ratio: %{y:.1%}<br>Revenue: €%{marker.size:,.0f}<extra></extra>")
                 st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False}, key="intel_cluster_plot")
                 st.dataframe(profile.groupby("cluster", as_index=False).agg(segments=("entity_name","count"), avg_claims_ratio=("claims_ratio","mean"), avg_combined_ratio=("combined_ratio","mean")).round(3), use_container_width=True, hide_index=True)
             except ImportError:
