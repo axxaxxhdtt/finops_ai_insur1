@@ -32,24 +32,25 @@ st.markdown(
     """
     <style>
     :root {
-      --bg: #050505; --surface: #101010; --surface-raised: #181818;
+      --bg: #000000; --surface: #101010; --surface-raised: #181818;
       --blue: #5b9cff; --blue-soft: rgba(91,156,255,.13);
       --text: #f1f1f1; --muted: #999999; --border: #292929;
       --green: #2ecc8a; --red: #ff6b75;
     }
     html, body, [class*="css"] { font-family: "72", "Arial", sans-serif; color: var(--text); }
     .stApp { background: var(--bg); color: var(--text); }
-    [data-testid="stHeader"] { background: rgba(11,18,32,.96); border-bottom: 1px solid var(--border); }
+    [data-testid="stHeader"] { background: rgba(0,0,0,.98); border-bottom: 1px solid var(--border); }
     [data-testid="stToolbar"] { right: 1rem; }
-    [data-testid="stSidebar"] { background: #090909; border-right: 1px solid var(--border); }
-    [data-testid="stSidebar"] > div:first-child { background: #0e1929; }
-    .block-container { padding-top: 1.35rem; padding-bottom: 2.5rem; max-width: 100%; }\n    [data-testid="stHorizontalBlock"] { align-items: flex-start; gap: .75rem; }\n    [data-testid="stVerticalBlockBorderWrapper"] { min-width: 0; }\n    [data-testid="stSelectSlider"] { margin-bottom: .35rem; }
+    [data-testid="stSidebar"] { background: #050505; border-right: 1px solid var(--border); }
+    [data-testid="stSidebar"] > div:first-child { background: #050505; }
+    .block-container { padding-top: 1.35rem; padding-bottom: 2.5rem; max-width: 100%; }
+    [data-testid="stHorizontalBlock"] { align-items: flex-start; gap: .75rem; }
+    [data-testid="stVerticalBlockBorderWrapper"] { min-width: 0; }
+    [data-testid="stSelectSlider"] { margin-bottom: .35rem; }
     h1, h2, h3 { color: var(--text) !important; letter-spacing: -.015em; font-weight: 600 !important; }
     p, label, [data-testid="stMarkdownContainer"] { color: var(--text); }
     [data-testid="stCaptionContainer"], .stCaption { color: var(--muted) !important; }
-    [data-testid="stMetric"] {
-      background: transparent; border: 0; padding: 0; min-height: 0;
-    }
+    [data-testid="stMetric"] { background: transparent; border: 0; padding: 0; min-height: 0; }
     [data-testid="stMetricLabel"] { color: var(--muted) !important; font-size: .76rem; }
     [data-testid="stMetricValue"] { color: var(--text) !important; font-size: 1.55rem !important; font-weight: 650; }
     [data-testid="stMetricDelta"] { font-size: .76rem; }
@@ -65,9 +66,9 @@ st.markdown(
     }
     [data-testid="stSelectbox"] > div > div, [data-testid="stMultiSelect"] > div > div,
     [data-testid="stDateInput"] > div > div, [data-testid="stTextInput"] > div > div {
-      background: var(--surface-raised); border: 1px solid #344964; border-radius: 6px; color: var(--text);
+      background: var(--surface-raised); border: 1px solid #343434; border-radius: 6px; color: var(--text);
     }
-    [data-baseweb="select"] > div { background: var(--surface-raised); border-color: #344964; }
+    [data-baseweb="select"] > div { background: var(--surface-raised); border-color: #343434; }
     [data-testid="stDataFrame"], [data-testid="stTable"] {
       border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface);
     }
@@ -75,10 +76,11 @@ st.markdown(
       background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
       padding: 7px 7px 0; box-shadow: 0 2px 10px rgba(0,0,0,.12);
     }
-    .intel-status { color: #777; font-size: .64rem; letter-spacing: .12em; border-bottom: 1px solid #292929; padding: 0 0 9px; margin: 0 0 12px; }\n    [data-testid="stColumn"] { min-width: 0; }\n    [data-testid="stColumn"]:first-child { background: #090909; border: 1px solid #242424; border-radius: 9px; padding: 13px 12px; }
+    .intel-status { color: #777; font-size: .64rem; letter-spacing: .12em; border-bottom: 1px solid #292929; padding: 0 0 9px; margin: 0 0 12px; }
+    [data-testid="stColumn"] { min-width: 0; }
     .hero {
       padding: 20px 24px; border-radius: 10px; margin: 0 0 16px;
-      background: #090909;
+      background: linear-gradient(115deg, #080808 0%, #101010 68%, #080808 100%);
       border: 1px solid var(--border); border-left: 3px solid var(--blue);
       box-shadow: 0 4px 18px rgba(0,0,0,.18);
     }
@@ -94,8 +96,8 @@ st.markdown(
     .model-meta { color: var(--muted); font-size: .76rem; margin-top: 5px; }
     .model-key { color: var(--blue); font-size: .76rem; margin-top: 10px; }
     [data-testid="stVerticalBlockBorderWrapper"] {
-      background: linear-gradient(160deg, #151515 0%, #101b2d 100%);
-      border: 1px solid #303030; border-top: 1px solid rgba(91,156,255,.45);
+      background: linear-gradient(160deg, #151515 0%, #0c0c0c 100%);
+      border: 1px solid #303030; border-top: 1px solid rgba(91,156,255,.38);
       border-radius: 10px; padding: 13px 14px 10px; min-height: 222px;
       box-shadow: 0 5px 16px rgba(0,0,0,.16);
     }
@@ -104,13 +106,13 @@ st.markdown(
     [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stPlotlyChart"] {
       border: 0; box-shadow: none; background: transparent; padding: 0; margin: -3px 0 -2px;
     }
-    .kpi-explanation { color: #a9bad0; font-size: .72rem; line-height: 1.35; min-height: 34px; margin-top: 1px; }
+    .kpi-explanation { color: #a3a3a3; font-size: .72rem; line-height: 1.35; min-height: 34px; margin-top: 1px; }
     .stButton button, .stDownloadButton button {
-      border-radius: 6px; border: 1px solid #3c3c3c; background: #171717;
+      border-radius: 6px; border: 1px solid #3c3c3c; background: #141414;
       color: #fff; font-weight: 600;
     }
     .stButton button:hover, .stDownloadButton button:hover {
-      border-color: #777777; background: #252525; color: #fff;
+      border-color: #777777; background: #202020; color: #fff;
     }
     [data-testid="stAlert"] { border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
     [data-testid="stSidebar"] [data-testid="stAlert"] { background: #151515; }
@@ -184,7 +186,7 @@ with selection_workspace:
     st.markdown("### 01 · Selection")
     st.caption("Portfolio scope and reporting context.")
     st.markdown('<div class="intel-status">PORTFOLIO FILTERS · REPORTING CONTEXT</div>', unsafe_allow_html=True)
-    st.caption("Panel widths")
+    st.caption("Workspace layout · adjust panel proportions")
     st.select_slider(
         "Selection width",
         options=[1.4, 1.6, 1.8, 2.0, 2.2],
@@ -267,8 +269,8 @@ with selection_workspace:
     st.caption("EUR consolidation uses the synthetic period FX table.")
 
 with centre_workspace:
-    st.markdown("### Financial cockpit")
-    st.caption("Historical financial performance, budget analysis, controls and transaction lineage.")
+    st.markdown("### 02 · Financial cockpit")
+    st.caption("Portfolio performance · budget control · transaction lineage")
     # Monthly fact records are selected when their reporting interval overlaps the exact date range.
     selected_periods = period_dim.loc[
         (period_dim["period_start_date"].dt.date <= end_date)
@@ -863,8 +865,8 @@ with centre_workspace:
 with intelligence_workspace:
     panel_head = st.columns([3, 1])
     with panel_head[0]:
-        st.markdown("### Intelligence")
-        st.caption("Predictive analytics · scenarios · market signals")
+        st.markdown("### 03 · Intelligence")
+        st.caption("Forecasting · scenarios · portfolio signals")
     with panel_head[1]:
         if st.button("Expand" if not st.session_state.intelligence_expanded else "Contract", key="intel_expand_toggle", use_container_width=True):
             st.session_state.intelligence_expanded = not st.session_state.intelligence_expanded
