@@ -8,7 +8,9 @@ FinOps AI is an AI-enabled finance operations prototype for insurance and reinsu
 ## Current capabilities
 - Eight linked CSV tables with primary keys, foreign keys and defined fact grain.
 - Referential-integrity checks, composite-grain consistency, transaction-to-actual reconciliation, snapshot validation and FX coverage checks.
-- Three synthetic legal entities, four business lines and six monthly reporting periods.
+- Six synthetic legal entities across three regions, six business lines and 59 monthly periods (January 2022–November 2026).
+- 2,124 monthly actuals, 2,124 budgets, 12,744 dated postings, 2,124 month-end reserve snapshots and 295 period-currency FX rates.
+- Distinct portfolio archetypes and transparent trends: premium growth, claims inflation, expense efficiency, seasonality, catastrophe shocks and differentiated budget attainment.
 - Multi-currency actuals, budgets, transactions and balance snapshots consolidated to EUR using illustrative period-specific FX rates.
 - Interactive filters for entity, region, business line and reporting period.
 - KPI cards with definitions and eight individual date-filtered trend charts directly beneath them; overview, performance, monthly budget analysis, transaction explorer, controls and data-model tabs.
@@ -23,6 +25,13 @@ pip install -e ".[dev]"
 python -m streamlit run app/main.py
 ```
 
+## Regenerate the synthetic portfolio
+The deterministic generator recreates the CSV files under `data/sample/relational/`:
+
+```bash
+python scripts/generate_synthetic_data.py
+```
+
 ## Relational data model
 Files are under `data/sample/relational/`:
 - `entities.csv`: legal-entity dimension; `entity_id` is PK.
@@ -33,6 +42,16 @@ Files are under `data/sample/relational/`:
 - `fx_rates.csv`: FX dimension/fact; `fx_rate_id` is PK, `period_id` is FK and period + currency is unique.
 
 Actuals and budgets share a unique grain: entity + reporting period + business line. Entity functional currency is translated to EUR using the relevant reporting-period FX rate. All records and rates are synthetic.
+
+## Synthetic portfolio design
+- **CH_RE:** resilient underwriting, steady premium growth and a one-off property loss event in 2023.
+- **UK_INS:** claims-cost pressure and elevated property losses in summer 2024.
+- **DE_INS:** moderate growth and gradual operating-cost efficiency improvements.
+- **FR_INS:** faster expansion with higher acquisition and operating costs.
+- **US_RE:** catastrophe-exposed portfolio with a property/specialty event in autumn 2024.
+- **SG_RE:** emerging-market expansion with higher growth and initial cost pressure.
+
+Seasonality, deterministic monthly variation, differentiated budget attainment and illustrative FX movements are built into the source data. These are designed scenarios, not historical observations or forecasts.
 
 ## KPI definitions
 - Claims ratio = claims incurred / insurance revenue.

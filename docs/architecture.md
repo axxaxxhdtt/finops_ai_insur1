@@ -6,7 +6,7 @@
 - **Data quality:** primary-key uniqueness, foreign-key integrity, fact grain, FX uniqueness and numeric checks.
 - **Finance domain:** deterministic KPI calculations in EUR after period-specific currency translation.
 - **Controls:** configurable budget variance threshold and read-only exception detection.
-- **Data:** synthetic multi-entity, multi-currency insurance portfolio.
+- **Data:** six-entity, six-business-line, multi-currency synthetic insurance portfolio with 59 monthly periods (January 2022–November 2026).
 
 ## Relational model
 ```text
@@ -20,6 +20,9 @@ entities (1) --------< actuals >-------- (1) business_lines
 reporting_periods (1) ---< fx_rates (period_id + currency)
 ```
 Actuals and budgets share a unique entity-period-business-line grain. Entity functional currency joins to the period FX table for EUR consolidation.
+
+## Synthetic scenario generator
+`scripts/generate_synthetic_data.py` deterministically generates 2,124 actuals, 2,124 budgets, 12,744 dated transaction postings, 2,124 reserve snapshots and 295 period-currency FX rates. It models differentiated growth, claims inflation, expense efficiency, seasonality, catastrophe shocks, budget attainment and monthly FX variation. All patterns are explicit and reproducible, not observed market data.
 
 ## Design principles
 1. Financial calculations are deterministic Python functions, not LLM outputs.
