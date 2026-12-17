@@ -194,7 +194,7 @@ with selection_workspace:
     st.select_slider(
         "Intelligence width",
         options=[2.6, 3.0, 3.4, 3.8, 4.2],
-        value=3.2,
+        value=3.0,
         key="intelligence_panel_width",
         help="Adjust the right panel width. Expand Intelligence for a wider analytical workspace.",
     )
