@@ -24,7 +24,7 @@ st.set_page_config(
     page_title="FinOps AI | Insurance Finance Intelligence",
     page_icon="◈",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 # Black finance workspace with restrained electric-blue accents.
@@ -43,7 +43,7 @@ st.markdown(
     [data-testid="stToolbar"] { right: 1rem; }
     [data-testid="stSidebar"] { background: #090909; border-right: 1px solid var(--border); }
     [data-testid="stSidebar"] > div:first-child { background: #0e1929; }
-    .block-container { padding-top: 1.35rem; padding-bottom: 2.5rem; max-width: 100%; }
+    .block-container { padding-top: 1.35rem; padding-bottom: 2.5rem; max-width: 100%; }\n    [data-testid="stHorizontalBlock"] { align-items: flex-start; gap: .75rem; }\n    [data-testid="stVerticalBlockBorderWrapper"] { min-width: 0; }\n    [data-testid="stSelectSlider"] { margin-bottom: .35rem; }
     h1, h2, h3 { color: var(--text) !important; letter-spacing: -.015em; font-weight: 600 !important; }
     p, label, [data-testid="stMarkdownContainer"] { color: var(--text); }
     [data-testid="stCaptionContainer"], .stCaption { color: var(--muted) !important; }
@@ -75,7 +75,7 @@ st.markdown(
       background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
       padding: 7px 7px 0; box-shadow: 0 2px 10px rgba(0,0,0,.12);
     }
-    .intel-status { color: #777; font-size: .64rem; letter-spacing: .12em; border-bottom: 1px solid #292929; padding: 0 0 9px; margin: 0 0 12px; }
+    .intel-status { color: #777; font-size: .64rem; letter-spacing: .12em; border-bottom: 1px solid #292929; padding: 0 0 9px; margin: 0 0 12px; }\n    [data-testid="stColumn"] { min-width: 0; }\n    [data-testid="stColumn"]:first-child { background: #090909; border: 1px solid #242424; border-radius: 9px; padding: 13px 12px; }
     .hero {
       padding: 20px 24px; border-radius: 10px; margin: 0 0 16px;
       background: #090909;
@@ -158,77 +158,113 @@ except Exception as exc:
     st.error(f"Unable to load relational finance model: {exc}")
     st.stop()
 
-# Global filters
-st.sidebar.markdown("## 01 · Selection")
-st.sidebar.caption("Portfolio scope and reporting context.")
-entities = st.sidebar.multiselect(
-    "Legal entity", sorted(base["entity_name"].unique()),
-    default=sorted(base["entity_name"].unique()),
-)
-regions = st.sidebar.multiselect(
-    "Region", sorted(base["region"].unique()),
-    default=sorted(base["region"].unique()),
-)
-lines = st.sidebar.multiselect(
-    "Business line", sorted(base["business_line_name"].unique()),
-    default=sorted(base["business_line_name"].unique()),
-)
-period_dim = tables["periods"].copy()
-period_dim["period_start_date"] = pd.to_datetime(period_dim["period_start_date"], format="%d.%m.%Y")
-period_dim["period_end_date"] = pd.to_datetime(period_dim["period_end_date"], format="%d.%m.%Y")
-period_dim = period_dim.sort_values("period_start_date")
-min_date = min(period_dim["period_start_date"].min(), transaction_base["posting_date"].min()).date()
-max_date = max(period_dim["period_end_date"].max(), transaction_base["posting_date"].max()).date()
-st.sidebar.markdown("### Reporting dates")
-date_level = st.sidebar.selectbox(
-    "Date range granularity", ["Day", "Month", "Year"], index=1,
-    help="Choose whether the reporting window is defined by exact dates, calendar months or calendar years. Charts use the same granularity automatically.",
-    key="global_date_level",
-)
-if date_level == "Day":
-    selected_range = st.sidebar.date_input(
-        "Exact date range",
-        value=(period_dim["period_start_date"].min().date(), period_dim["period_end_date"].max().date()),
-        min_value=min_date, max_value=max_date, format="DD/MM/YYYY", key="global_day_range",
-    )
-    if isinstance(selected_range, (tuple, list)) and len(selected_range) == 2:
-        start_date, end_date = selected_range
-    elif isinstance(selected_range, (tuple, list)) and len(selected_range) == 1:
-        start_date = end_date = selected_range[0]
-    else:
-        start_date = end_date = selected_range
-elif date_level == "Month":
-    period_dim["month_key"] = period_dim["period_start_date"].dt.strftime("%Y-%m")
-    month_keys = sorted(period_dim["month_key"].unique())
-    c_start, c_end = st.sidebar.columns(2)
-    start_month = c_start.selectbox("From month", month_keys, index=0, format_func=lambda x: pd.Timestamp(f"{x}-01").strftime("%b %Y"), key="global_start_month")
-    end_month = c_end.selectbox("To month", month_keys, index=len(month_keys)-1, format_func=lambda x: pd.Timestamp(f"{x}-01").strftime("%b %Y"), key="global_end_month")
-    if month_keys.index(start_month) > month_keys.index(end_month):
-        st.sidebar.error("The start month must be on or before the end month.")
-        st.stop()
-    start_date = pd.Timestamp(f"{start_month}-01").date()
-    end_date = (pd.Timestamp(f"{end_month}-01") + pd.offsets.MonthEnd(1)).date()
-else:
-    year_values = sorted(period_dim["period_start_date"].dt.year.unique().tolist())
-    c_start, c_end = st.sidebar.columns(2)
-    start_year = c_start.selectbox("From year", year_values, index=0, key="global_start_year")
-    end_year = c_end.selectbox("To year", year_values, index=len(year_values)-1, key="global_end_year")
-    if start_year > end_year:
-        st.sidebar.error("The start year must be on or before the end year.")
-        st.stop()
-    start_date = pd.Timestamp(year=int(start_year), month=1, day=1).date()
-    end_date = pd.Timestamp(year=int(end_year), month=12, day=31).date()
-if start_date > end_date:
-    st.sidebar.error("The start of the reporting window must be on or before its end.")
-    st.stop()
-st.sidebar.caption("Daily actuals use dated postings; budgets remain monthly; reserves use month-end snapshots. Chart grouping follows the selected date granularity.")
-st.sidebar.caption("EUR consolidation uses the synthetic period FX table.")
-
-
+# Three-panel workspace: persistent selection, financial cockpit and intelligence.
 if "intelligence_expanded" not in st.session_state:
     st.session_state.intelligence_expanded = False
-workspace_cols = [4.75, 3.10] if not st.session_state.intelligence_expanded else [3.15, 5.00]
-centre_workspace, intelligence_workspace = st.columns(workspace_cols, gap="medium")
+if "selection_panel_width" not in st.session_state:
+    st.session_state.selection_panel_width = 1.8
+if "intelligence_panel_width" not in st.session_state:
+    st.session_state.intelligence_panel_width = 3.2
+
+selection_width = float(st.session_state.selection_panel_width)
+intelligence_width = float(st.session_state.intelligence_panel_width)
+if st.session_state.intelligence_expanded:
+    intelligence_width = max(intelligence_width, 4.0)
+    selection_width = min(selection_width, 1.8)
+workspace_cols = [
+    selection_width,
+    max(4.0, 10.0 - selection_width - intelligence_width),
+    intelligence_width,
+]
+selection_workspace, centre_workspace, intelligence_workspace = st.columns(
+    workspace_cols, gap="small"
+)
+
+with selection_workspace:
+    st.markdown("### 01 · Selection")
+    st.caption("Portfolio scope and reporting context.")
+    st.markdown('<div class="intel-status">PORTFOLIO FILTERS · REPORTING CONTEXT</div>', unsafe_allow_html=True)
+    st.caption("Panel widths")
+    st.select_slider(
+        "Selection width",
+        options=[1.4, 1.6, 1.8, 2.0, 2.2],
+        value=float(st.session_state.selection_panel_width),
+        key="selection_panel_width",
+        help="Adjust the left panel width. The layout updates on the next rerun.",
+    )
+    st.select_slider(
+        "Intelligence width",
+        options=[2.6, 3.0, 3.4, 3.8, 4.2],
+        value=float(st.session_state.intelligence_panel_width),
+        key="intelligence_panel_width",
+        help="Adjust the right panel width. Expand Intelligence for a wider analytical workspace.",
+    )
+    st.divider()
+
+    # Global filters
+    st.markdown("#### Portfolio")
+    entities = st.multiselect(
+        "Legal entity", sorted(base["entity_name"].unique()),
+        default=sorted(base["entity_name"].unique()),
+    )
+    regions = st.multiselect(
+        "Region", sorted(base["region"].unique()),
+        default=sorted(base["region"].unique()),
+    )
+    lines = st.multiselect(
+        "Business line", sorted(base["business_line_name"].unique()),
+        default=sorted(base["business_line_name"].unique()),
+    )
+    period_dim = tables["periods"].copy()
+    period_dim["period_start_date"] = pd.to_datetime(period_dim["period_start_date"], format="%d.%m.%Y")
+    period_dim["period_end_date"] = pd.to_datetime(period_dim["period_end_date"], format="%d.%m.%Y")
+    period_dim = period_dim.sort_values("period_start_date")
+    min_date = min(period_dim["period_start_date"].min(), transaction_base["posting_date"].min()).date()
+    max_date = max(period_dim["period_end_date"].max(), transaction_base["posting_date"].max()).date()
+    st.markdown("#### Reporting dates")
+    date_level = st.selectbox(
+        "Date range granularity", ["Day", "Month", "Year"], index=1,
+        help="Choose whether the reporting window is defined by exact dates, calendar months or calendar years. Charts use the same granularity automatically.",
+        key="global_date_level",
+    )
+    if date_level == "Day":
+        selected_range = st.date_input(
+            "Exact date range",
+            value=(period_dim["period_start_date"].min().date(), period_dim["period_end_date"].max().date()),
+            min_value=min_date, max_value=max_date, format="DD/MM/YYYY", key="global_day_range",
+        )
+        if isinstance(selected_range, (tuple, list)) and len(selected_range) == 2:
+            start_date, end_date = selected_range
+        elif isinstance(selected_range, (tuple, list)) and len(selected_range) == 1:
+            start_date = end_date = selected_range[0]
+        else:
+            start_date = end_date = selected_range
+    elif date_level == "Month":
+        period_dim["month_key"] = period_dim["period_start_date"].dt.strftime("%Y-%m")
+        month_keys = sorted(period_dim["month_key"].unique())
+        c_start, c_end = st.columns(2)
+        start_month = c_start.selectbox("From month", month_keys, index=0, format_func=lambda x: pd.Timestamp(f"{x}-01").strftime("%b %Y"), key="global_start_month")
+        end_month = c_end.selectbox("To month", month_keys, index=len(month_keys)-1, format_func=lambda x: pd.Timestamp(f"{x}-01").strftime("%b %Y"), key="global_end_month")
+        if month_keys.index(start_month) > month_keys.index(end_month):
+            st.error("The start month must be on or before its end.")
+            st.stop()
+        start_date = pd.Timestamp(f"{start_month}-01").date()
+        end_date = (pd.Timestamp(f"{end_month}-01") + pd.offsets.MonthEnd(1)).date()
+    else:
+        year_values = sorted(period_dim["period_start_date"].dt.year.unique().tolist())
+        c_start, c_end = st.columns(2)
+        start_year = c_start.selectbox("From year", year_values, index=0, key="global_start_year")
+        end_year = c_end.selectbox("To year", year_values, index=len(year_values)-1, key="global_end_year")
+        if start_year > end_year:
+            st.error("The start year must be on or before its end.")
+            st.stop()
+        start_date = pd.Timestamp(year=int(start_year), month=1, day=1).date()
+        end_date = pd.Timestamp(year=int(end_year), month=12, day=31).date()
+    if start_date > end_date:
+        st.error("The start of the reporting window must be on or before its end.")
+        st.stop()
+    st.caption("Daily actuals use dated postings; budgets remain monthly; reserves use month-end snapshots.")
+    st.caption("EUR consolidation uses the synthetic period FX table.")
 
 with centre_workspace:
     st.markdown("### Financial cockpit")
@@ -311,8 +347,8 @@ with centre_workspace:
         f"{daily_tx['entity_name'].nunique()} entities · "
         f"{daily_tx['business_line_name'].nunique()} business lines"
     )
-    st.sidebar.markdown("### Reporting window summary")
-    st.sidebar.info(reporting_summary)
+    selection_workspace.markdown("#### Reporting window summary")
+    selection_workspace.info(reporting_summary)
     st.caption(
         "KPI values cover the selected reporting window. Change indicators compare the first "
         "and last time bucket inside that same window; ratio KPIs are shown in percentage points. "
