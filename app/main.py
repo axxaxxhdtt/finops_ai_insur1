@@ -163,11 +163,6 @@ except Exception as exc:
 # Three-panel workspace: persistent selection, financial cockpit and intelligence.
 if "intelligence_expanded" not in st.session_state:
     st.session_state.intelligence_expanded = False
-if "selection_panel_width" not in st.session_state:
-    st.session_state.selection_panel_width = 1.8
-if "intelligence_panel_width" not in st.session_state:
-    st.session_state.intelligence_panel_width = 3.2
-
 selection_width = float(st.session_state.selection_panel_width)
 intelligence_width = float(st.session_state.intelligence_panel_width)
 if st.session_state.intelligence_expanded:
@@ -190,14 +185,14 @@ with selection_workspace:
     st.select_slider(
         "Selection width",
         options=[1.4, 1.6, 1.8, 2.0, 2.2],
-        value=float(st.session_state.selection_panel_width),
+        value=1.8,
         key="selection_panel_width",
         help="Adjust the left panel width. The layout updates on the next rerun.",
     )
     st.select_slider(
         "Intelligence width",
         options=[2.6, 3.0, 3.4, 3.8, 4.2],
-        value=float(st.session_state.intelligence_panel_width),
+        value=3.2,
         key="intelligence_panel_width",
         help="Adjust the right panel width. Expand Intelligence for a wider analytical workspace.",
     )
